@@ -1,0 +1,93 @@
+------------------------------------------------------------------------------
+! Space
+------------------------------------------------------------------------------
+Grid spacing along the x-direction =                              50.0
+Grid spacing along the y-direction =                              50.0
+Number of row, DEM size along the y-direction =                       250
+Number of column, DEM size along the x-direction =                       300
+X low left corner coordinate =                                     10000.0
+Y low left corner coordinate =                                     10000.0
+NoData =                                                       -9999.0
+ID of the outlet main channel =                                      376
+River section x-coordinate rs_x =                                  18725.0
+River section x-coordinate rs_y =                                  11325.0
+------------------------------------------------------------------------------
+! Time
+------------------------------------------------------------------------------
+Time interval (delta_t) =                                       3600.0
+Total number of intervals (k_db) =                                  72
+Start simulation interval (k_isim) =                                 1
+End simulation interval (k_fsim) =                                  72
+------------------------------------------------------------------------------
+! METEO inputs options 
+! (Steady uniform: 1, Steady non-uniform: 2, Unsteady uniform: 3, Unsteady non-uniform: 4)
+! (run METEO_GEN, PAR_GEN, RG, SF to update results)
+------------------------------------------------------------------------------
+Precipitation p input type =                                         3
+Atm pressure p_a input type =                                        3
+Temperature T_z1 input type =                                        3
+Temperature T_z2 input type =                                        3
+Wind velocity u_z2 input type =                                      3
+Umidity rh_z2 input type =                                           3
+Net Radiation Qn input type =                                        3
+------------------------------------------------------------------------------
+! SI units conversion
+! input data units -> SI units
+! (run METEO_GEN, PAR_GEN, RG, SF to update results)
+------------------------------------------------------------------------------
+Precipitation p (mm/h -> m/s) =                              3600000.0
+Atmopheric pressure p_a (Pa) =                                     1.0
+Temperature T_z1 (°C -> K) =                                    273.15
+Temperature T_z2 (°C -> K) =                                    273.15
+Wind velocity u_z2 (m/s) =                                         1.0
+Umidity rh_z2 (% -> -) =                                         100.0
+Net Radiation Qn (W/m2) =                                          1.0
+------------------------------------------------------------------------------
+! RUNOFF GENERATION Parameters options    
+! (Steady uniform: 1, Steady non-uniform: 2, Unsteady uniform: 3, Unsteady non-uniform: 4)
+! (run PAR_GEN, RG, SF to update results)
+------------------------------------------------------------------------------
+rk_Storage input type =                                              1
+rk_theta_up (gi) input type =                                        1
+rk_theta_low (ri) input type =                                       1
+h input type =                                                       1
+rl_min input type =                                                  1
+LAI input type =                                                     1
+Cc input type =                                                      1
+rn input type =                                                      1
+rm input type =                                                      1
+psi_1 input type =                                                   1
+rK_1 input type =                                                    1
+Z_low input type =                                                   1
+Z_up input type =                                                    1
+theta_r input type =                                                 1
+rl_max input type =                                                  1
+------------------------------------------------------------------------------
+! RUNOFF GENERATION Computation Parameters 
+! (run RG, SF to update results)
+------------------------------------------------------------------------------
+nr_ist =                                                            36
+nr_st =                                                             36
+------------------------------------------------------------------------------
+! SURFACE FLOW Parameters options         
+! (Steady uniform: 1, Steady non-uniform: 2, Unsteady uniform: 3, Unsteady non-uniform: 4)
+(run PAR_GEN, SF to update results)
+------------------------------------------------------------------------------
+v_sf input type =                                                    1
+v_gwf input type =                                                   1
+eQ_sf_outflow input type =                                           1
+W_R0_sn_c input type =                                               1
+P_R0_sn_c input type =                                               1
+b1_sn_c input type =                                                 1
+d1_sn_c input type =                                                 1
+b2_sn_c input type =                                                 1
+d2_sn_c input type =                                                 1
+Q_sf_outlet_i input type =                                           1
+rkS_sf_c input type =                                                1
+------------------------------------------------------------------------------
+! SURFACE FLOW Computation Parameters 
+! (run SF to update results)
+------------------------------------------------------------------------------
+nr_sf =                                                              5
+max_it_mc =                                                         10
+------------------------------------------------------------------------------

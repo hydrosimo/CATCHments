@@ -1,0 +1,44 @@
+Linux:
+
+ifx -ipo sgwf_mod.f90 meteo_gen.f90 load_input.f90 load_gmu.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mph.f90 spatial_meteo.f90 save_met.f90 -o meteo_gen 
+
+ifx -ipo sgwf_mod.f90 par_gen.f90 load_input.f90 load_gmu.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mph.f90 spatial_par.f90 save_par.f90 -o par_gen 
+
+ifx -g -debug full -traceback -check all sgwf_mod.f90 meteo_gen.f90 load_input.f90 load_gmu.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mph.f90 spatial_meteo.f90 save_met.f90 -o meteo_gen
+
+
+
+
+Windows:
+
+ifx /Qipo sgwf_mod.f90 meteo_gen.f90 load_input.f90 load_gmu.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mp_dtm.f90 save_met.f90 -o meteo_gen 
+
+ifx /Qipo sgwf_mod.f90 meteo_gen.f90 load_input.f90 load_gmu.f90 hmu_mean.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mp_dtm.f90 save_met.f90 -o meteo_gen
+
+ifx /Qipo sgwf_mod.f90 par_gen.f90 load_input.f90 load_gmu.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mp_dtm.f90 save_par.f90 -o par_gen 
+
+ifx /Qipo sgwf_mod.f90 rg.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 ep.f90 ist.f90 st.f90 save_runoff.f90 -o rg 
+
+ifx /Qipo sgwf_mod.f90 sf.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 save_flow.f90 save_iuh.f90 -o sf
+
+
+
+
+ifx /debug:full /traceback /check:all sgwf_mod.f90 meteo_gen.f90 load_input.f90 load_gmu.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mp_dtm.f90 save_met.f90 -o meteo_gen 
+
+ifx /debug:full /traceback /check:all sgwf_mod.f90 par_gen.f90 load_input.f90 load_gmu.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mp_dtm.f90 save_par.f90 -o par_gen
+
+ifx /debug:full /traceback /check:all sgwf_mod.f90 rg.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 ep.f90 ist.f90 st.f90 save_runoff.f90 -o rg 
+
+ifx /debug:full /traceback /check:all sgwf_mod.f90 sf.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 save_flow.f90 save_iuh.f90 -o sf
+
+
+
+
+
+
+CON MC_GWF
+
+ifx /Qipo sgwf_mod.f90 sf.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 mc_gwf.f90 save_flow.f90 save_iuh.f90 -o sf
+
+ifx -traceback sgwf_mod.f90 sf.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 mc_gwf.f90 save_flow.f90 -o sf

@@ -1,0 +1,110 @@
+\chapter{Model architecture and data management}
+\label{ch:arch}
+
+\section{Conceptual model of the domain}
+The catchment is represented by a directed graph whose elements are:
+\begin{description}
+  \item[Nodes] points of the thalweg network where the network has a head, a confluence or the outlet.
+  \item[Links] channel reaches between two consecutive nodes, with length, slope and thalweg points.
+  \item[Geomorphic units (GU)] portions of land draining into a node (headwater hillslope or non-channelized
+  area at the confluence) or laterally into a link. Each GU is characterized by a
+  distance--area curve $(d_j,A_j)$ (\cref{sec:dac}).
+\end{description}
+On each unit the vertical processes are computed with the mean values of forcings and parameters over the DTM
+cells composing it; the response is transferred to the graph through the instantaneous unit hydrograph
+(IUH) of the GU and the water is then routed along the links (\cref{ch:sf}).
+
+\section{Organization of programs and files}
+Each program works in the folder from which it is launched (the \emph{run folder}) and communicates with the others
+only through files. The execution order for an event is
+\begin{center}
+\ttfamily meteo\_gen $\rightarrow$ [rk1\_gen, geom\_gen] $\rightarrow$ theta\_gen $\rightarrow$ par\_gen $\rightarrow$ rg $\rightarrow$ sf\;(or sf\_sed)
+\end{center}
+where the parameter estimation programs are optional. The user manages
+\code{input_dhm.dat} (grid, time step and duration, type of each input, computational steps),
+\code{constant_mph.dat} (uniform parameters) and, for each non-uniform variable, the files described in
+\cref{sec:tipi} (\cref{app:input}). Intermediate files are unformatted binary
+(\code{access='stream'}), with 64-bit integers and double-precision reals; the reports of the estimation programs
+(\code{theta_ini.dat}, \code{rk1_ini.dat}, \code{geom_ini.dat}) are text files.
+
+\section{Temporal discretization}
+Forcings are defined with time step $\Delta t$ (\code{delta_t}) for $k_{\mathrm{db}}$ intervals; the
+simulation covers intervals $k_{\mathrm{isim}}$ to $k_{\mathrm{fsim}}$. Each step is divided into
+substeps to resolve nonlinearities:
+\begin{center}
+\begin{tabular}{lll}\toprule
+parameter & use & substep\\\midrule
+\code{nr_ist} & vertical balance without rain (\code{ist}) & $\Delta t/n_{\mathrm{ist}}$\\
+\code{nr_st} & vertical balance with rain (\code{st}) & $\Delta t/n_{\mathrm{st}}$\\
+\code{nr_sf} & IUH and Muskingum--Cunge routing & $\Delta t_{\mathrm{sf}}=\Delta t/n_{\mathrm{sf}}$\\
+\bottomrule\end{tabular}
+\end{center}
+
+\section{Input types: uniform/distributed and steady/unsteady variables}
+\label{sec:tipi}
+Each forcing and each parameter can be supplied in four ways, selected in \code{input_dhm.dat}
+with an indicator from 1 to 4:
+\begin{enumerate}
+  \item \textbf{steady uniform}: a single value, in \code{constant_mph.dat};
+  \item \textbf{steady non-uniform}: a raster (\code{.asc}) constant in time;
+  \item \textbf{unsteady uniform}: a time series (\code{.dat}) equal over the whole catchment;
+  \item \textbf{unsteady non-uniform}: $k_{\mathrm{db}}$ rasters, one per interval.
+\end{enumerate}
+Forcings (rainfall, atmospheric pressure, temperature at two heights, wind, relative humidity,
+net radiation) and parameters reside in \code{meteo/<variable>/} and
+\code{parameters/<variable>/}: the folder is empty in case 1, contains the series
+in case 3 and the rasters in cases 2 and 4. Values are converted to SI units with the factors declared
+in \code{input_dhm.dat}.
+
+\subsection{Non-uniform rasters and the \texttt{i\_basin} raster}
+Distributed data may have a resolution and reference system different from those of the DTM (e.g.\ a radar
+field in geographic coordinates). To avoid cell-by-cell transformations, a service raster \code{i_basin} is
+introduced in the geometry of the original data, containing in each cell the unique index
+\begin{equation}
+  i_{\mathrm{basin}}=(j-1)\,N+i ,
+  \label{eq:ibasin}
+\end{equation}
+with $i$ the row, $j$ the column and $N$ the number of rows. Transforming
+\code{i_basin} to the reference system and resolution of the DTM, each DTM cell identifies through the
+index the cell of the original data it belongs to, and the value is assigned without
+resampling or reprojecting (\cref{fig:ibasin}).
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{sketch-1.pdf}\\[4pt]
+\includegraphics[width=0.62\textwidth]{sketch-2.pdf}
+\caption{Assignment of the value of a dataset in another reference system to the DTM cells through
+\code{i_basin} \eqref{eq:ibasin}. Top: DTM grid (PCS), original data grid (GCS) and
+\code{i_basin}. Bottom (a--d): the assignment steps.}
+\label{fig:ibasin}
+\end{figure}
+For data that are point-wise in space and variable in time (rain gauges) the spatial extension is obtained
+with Thiessen polygons, converted to rasters at DTM resolution by the MATLAB routine
+\code{thiessen2raster}, which produces one raster per interval and the corresponding \code{i_basin}.
+
+\subsection{Averaging over geomorphic units}
+\label{sec:hmu}
+Whatever the input type, the value used by a node or link is the \emph{arithmetic mean}
+of the values of the DTM cells of the GU. The routines \code{hmu_nd_mean} and
+\code{hmu_lk_mean} traverse, with a FIFO queue, the network points upstream of the node (or link) that do not
+belong to incoming links, sum their values and divide by their number.
+Forcings and parameters are therefore constant over each GU and internal heterogeneity is lost: this is
+the fundamental scale approximation of the model.
+
+\section{Initial and boundary conditions}
+The initial conditions of \prog{rg} are the filling degrees
+\begin{equation}
+ \theta_{\mathrm{up},0}=\theta_r+\rho_{\mathrm{up}}(\theta_s-\theta_r),\quad
+ \theta_{\mathrm{low},0}=\theta_r+\rho_{\mathrm{low}}(\theta_s-\theta_r),\quad
+ S_0=\rho_S\,C_c ,
+\end{equation}
+with $\rho_{\mathrm{up}},\rho_{\mathrm{low}},\rho_S\in[0,1]$ (\code{rk_theta_up}, \code{rk_theta_low},
+\code{rk_Storage}); in \prog{sf} the initial discharges are zero in all links. No downstream boundary condition
+is imposed: the outlet link discharges freely.
+
+\section{Units of measure and balance checks}
+In the code rainfall intensities are in \si{\meter\per\second}, node and link areas in number of cells
+(to be multiplied by $\Delta x\,\Delta y$), discharges in \si{\meter\cubed\per\second} and lateral discharges per
+unit length in \si{\meter\squared\per\second}. At each \prog{rg} step the water balances of the vegetation
+canopy and of the two soil layers are checked (maximum relative residual $0.1$) and
+the program stops if the tolerance is exceeded. The IUH of each unit is checked (integral equal to $1$
+within $10^{-5}$); \prog{sf\_sed} prints the sediment mass balance.

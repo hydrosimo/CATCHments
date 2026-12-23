@@ -1,0 +1,126 @@
+\chapter{Runoff routing: \prog{sf}}
+\label{ch:sf}
+
+\prog{sf} routes the runoff produced by \prog{rg} (\cref{ch:rg}) through the network in two steps:
+(i) transformation of the runoff of each GU into a hydrograph at its outlet by means of the instantaneous unit
+hydrograph (IUH) derived from the distance--area curve; (ii) propagation along the links with the variable-parameter
+Muskingum--Cunge method, accounting for the lateral inflow of the link GUs and for the inflow of upstream links and
+headwater hillslopes at the nodes.
+
+\section{Rainfall--runoff transformation: geomorphological IUH}
+\label{sec:iuh}
+For each node and link, given the curve $(d_k,A_k)$ \eqref{eq:dac}, the total area $A_b=\max_kA_k\,\Delta x\Delta y$ and
+the velocity $v$ (\code{v_sf} for the surface component, \code{v_gwf} for the subsurface one), the travel time is
+$t_k=d_k/v$ and the time--area curve is $A(t_k)=A_k\,\Delta x\,\Delta y$, linearly interpolated ($A(0)=0$) and
+constant $=A_b$ for $t>t_{n_d}$. The IUH is its normalised derivative over the step $\Delta t_{sf}$,
+\begin{equation}
+ h(t_m)=\frac{1}{A_b}\,\frac{A(t_m)-A(t_{m-1})}{\Delta t_{sf}},\qquad \sum_m h(t_m)\,\Delta t_{sf}=1 ,
+\label{eq:iuh}
+\end{equation}
+and the discharge at the outlet is the discrete convolution of the effective rainfall $q$ [\si{\meter\per\second}]
+(\emph{surface\_water} or \emph{subsurface\_water} from \prog{rg}, constant within the step $\Delta t$) with $h$:
+\begin{equation}
+ Q_n=\sum_{m=1}^{n}q_m\,A_b\,\Delta t_{sf}\;h(t_{n-m+1}),\qquad Q_0=0.
+\label{eq:conv}
+\end{equation}
+The IUH is computed with $v_{sf}$ and $v_{gwf}$, yielding $Q^{hm}_{sf}$ and $Q^{hm}_{gwf}$; the unit discharge is
+$Q^{u}=Q^{hm}_{sf}+Q^{hm}_{gwf}$. The response is assumed linear and time-invariant: $v$ is constant in time (but may
+vary in space) and the response shape depends only on the GU geometry. The model is of geomorphological type
+\citep{rodriguez1979,gupta1980,rinaldo1991}, with travel times obtained from a single velocity and the distance along
+the drainage path.
+
+\section{Channel geometry}
+\label{sec:geomalveo}
+Free-surface width $W$ and wetted perimeter $P$ of each link are functions of discharge according to the hydraulic
+geometry relations \citep{leopold1953}, in the at-a-station/downstream parametrisation of \citet{orlandini1998}:
+\begin{equation}
+ W=W_{sn}\,Q^{\,b_1},\quad W_{sn}=W_0\,R_A^{\,b_2-b_1},\qquad
+ P=P_{sn}\,Q^{\,d_1},\quad P_{sn}=P_0\,R_A^{\,d_2-d_1},
+\label{eq:WP}
+\end{equation}
+where $b_1,d_1$ are the at-a-station exponents, $b_2,d_2$ the downstream exponents, and $R_A$ is the ratio between the
+area drained by the initial node of the link and that of the basin at the outlet:
+\begin{equation}
+ R_A=\frac{A_{in}(s)\,\Delta x\,\Delta y}{A_{b}},\qquad A_b=\bigl(A_{in}^{out}+1\bigr)\Delta x\,\Delta y ,
+\label{eq:RA}
+\end{equation}
+with $A_{in}$ and $A_{in}^{out}$ the number of cells upstream of the initial node $s$ and of the outlet node
+($R_A\to1$ at the outlet). $W_0$ is thus the width at the outlet for $Q=1\,\mathrm{m^3/s}$. Cross sections have
+generic shape and the discharge--area relation is given by the Strickler law (\cref{sec:mc}).
+
+\paragraph{Implementation note.} In earlier versions of \prog{sf} and \prog{sf\_sed}, $R_A$ was computed as
+$A_{in}(s)/(A_{in}^{out}+1)\,\Delta x\,\Delta y$, i.e.\ smaller than the correct value by the factor
+$\Delta x\,\Delta y$ (with $25\,\mathrm{m}$ cells and $b_2-b_1=0.24$ the width was underestimated by
+$625^{\,b_2-b_1}\approx4.7$). Definition \eqref{eq:RA} is the current one; coefficients $W_0$ and $P_0$ calibrated with
+the earlier definition are no longer valid and must be re-estimated (\cref{sec:geom}).
+
+\section{Variable-celerity Muskingum--Cunge routing}
+\label{sec:mc}
+\subsection{Hydraulic parameters from the Strickler profile}
+For a link of slope $\sigma=\tan\beta$, length $L$ and $s=\sin\beta$, Strickler uniform flow
+$Q=k_S\,A\,R_h^{2/3}s^{1/2}$, with $R_h=A/P$ and $P=P_{sn}Q^{d_1}$, gives
+\begin{equation}
+ A=\left[\frac{Q\,P^{2/3}}{k_S\,s^{1/2}}\right]^{3/5}=\left[\frac{Q^{\,1+2d_1/3}\,P_{sn}^{2/3}}{k_S\,s^{1/2}}\right]^{3/5}.
+\end{equation}
+Since $\mathrm{d}\ln A/\mathrm{d}\ln Q=(3+2d_1)/5$, the kinematic celerity $c=\mathrm{d}Q/\mathrm{d}A$ is
+\begin{equation}
+ c=\frac{5}{3+2d_1}\,\frac QA=c_0\,Q^{\frac25(1-d_1)},\qquad
+ c_0=\frac{5}{3+2d_1}\,P_{sn}^{-2/5}\,k_S^{3/5}\,s^{3/10}.
+\label{eq:celerity}
+\end{equation}
+With $W=W_{sn}Q^{b_1}$ the Cunge diffusivity parameter is
+\begin{equation}
+ D=\frac{Q^{\,1-b_1}}{c_X\,c},\qquad c_X=\frac{3+2d_1}{3}\,W_{sn}\,\tan\beta\;L ,
+\label{eq:D}
+\end{equation}
+and the Muskingum parameter is $X=\tfrac12(1-D)$, which for $d_1=0$ reduces to
+$X=\tfrac12\bigl(1-Q/(W\,c\,\sigma\,L)\bigr)$ \citep{cunge1969}.
+
+\subsection{Numerical scheme}
+With $C_u=c\,\Delta t_{sf}/L$ the coefficients are
+\begin{equation}
+ C_1=\frac{C_u-2X}{2(1-X)+C_u},\quad
+ C_2=\frac{C_u+2X}{2(1-X)+C_u},\quad
+ C_3=\frac{2(1-X)-C_u}{2(1-X)+C_u},\quad
+ C_4=\frac{2\,c\,\Delta t_{sf}}{2(1-X)+C_u},
+\label{eq:C}
+\end{equation}
+with $C_1+C_2+C_3=1$, and the outflow at step $n$ is
+\begin{equation}
+ Q_{out}^{n}=C_1\,Q_{in}^{n}+C_2\,Q_{in}^{n-1}+C_3\,Q_{out}^{n-1}+C_4\,\bar q^{\,n},
+\label{eq:MC}
+\end{equation}
+with $\bar q^{\,n}=\tfrac12(q^{n}+q^{n-1})$ the lateral inflow per unit length, $q^n=Q^{u,n}/L$
+[\si{\meter\squared\per\second}], due to the link GU (\cref{sec:iuh}). The non-linear parameters ($c$, $D$, $X$, $C_i$)
+are evaluated at the reference discharge
+\begin{align}
+ Q_c&=\tfrac13\bigl(Q_{in}^{n}+Q_{in}^{n-1}+Q_{out}^{n-1}\bigr)&&\text{(first estimate)},\\
+ Q_c&=\tfrac14\bigl(Q_{in}^{n}+Q_{in}^{n-1}+Q_{out}^{n-1}+Q_{out}^{n,\,\mathrm{prev}}\bigr)&&\text{(iterations)},
+\end{align}
+with $Q_c\ge10^{-3}\,\mathrm{m^3/s}$; iteration proceeds until $|Q_{out}^{n,it}-Q_{out}^{n,it-1}|\le\varepsilon_Q$ or
+\code{max_it_mc} iterations. For stability $D\ge1-C_u$ ($X\le C_u/2$) is enforced, which guarantees $C_1\ge0$.
+
+\section{Computation sequence}
+\label{sec:seqsf}
+\begin{enumerate}
+  \item For each node and link: $v_{sf}$, $v_{gwf}$, IUH and discharges $Q^{hm}_{sf}$, $Q^{hm}_{gwf}$; node discharges
+  (headwater hillslope or unchannelled area) are $Q^{node}=Q^{hm}_{sf}+Q^{hm}_{gwf}$.
+  \item Links are sorted by increasing elevation of the initial node (\code{qsort}); the outlet is the link of minimum
+  elevation. At each substep $n$ links are processed from highest to lowest elevation, so that upstream links have
+  already delivered their discharge.
+  \item For each link: $R_A$ \eqref{eq:RA}, $W_{sn}$, $P_{sn}$ \eqref{eq:WP}, $Q_{in}$ from the initial node, $q$ from
+  the link IUH, routing \eqref{eq:MC}; $Q_{out}$ is added to the discharge of the final node, the input of downstream
+  links.
+\end{enumerate}
+Outputs are the node discharges $Q^{node}_{sf}$ and link discharges $Q_{out}$, the components
+$Q^{hm}_{sf},Q^{hm}_{gwf}$ and the IUHs (\code{node_flow.bin}, \code{link_flow.bin}, \code{node_iuh.bin},
+\code{link_iuh.bin}). The subsurface contribution of the hillslopes is transformed like the surface one with velocity
+$v_{gwf}$ and delivered to the same link: no separate routing of groundwater in the channel is provided (the routine
+\code{mc_gwf}, with constant celerity $c=K_h\sin\beta$, is present in the code but not used by \prog{sf}).
+
+\section{Parametrisation, estimation and sensitivity}
+The parameters are $v_{sf}$, $v_{gwf}$ (hillslope response), $W_0,P_0,b_1,d_1,b_2,d_2$ (geometry, \cref{sec:geom}) and
+$k_S$. At flood discharge $c\propto k_S^{3/5}$, and $W_0$ controls the diffusivity \eqref{eq:D}: for a given $c$ a wider
+channel has smaller $D$, larger $X$ and a less attenuated flood wave, closer to pure translation. The estimation of
+$W_0$, $P_0$ and $k_S$ from DTM cross sections is automated (\cref{ch:stima}); hillslope parameters require calibration
+against observed events.

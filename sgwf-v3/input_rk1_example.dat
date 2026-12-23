@@ -1,0 +1,9 @@
+------------------------------------------------------------------------------
+! RK1_GEN: conducibilita' idraulica a saturazione rK_1 da SoilGrids
+! (copiare questo file nella cartella di run con il nome input_rk1.dat)
+! (run RK1_GEN, che aggiorna rK_1 in constant_mph.dat, poi PAR_GEN, RG, SF)
+------------------------------------------------------------------------------
+Fuso UTM =                                     33
+Emisfero (N o S) =                             N
+Aggiorna constant_mph.dat (1 si, 0 no) =       1
+------------------------------------------------------------------------------

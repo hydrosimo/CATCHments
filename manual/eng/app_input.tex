@@ -1,0 +1,72 @@
+\chapter{Input files, compilation and execution}
+\label{app:input}
+
+\section{Input files}
+Data lines have the form \code{label = value}; comments begin with
+\code{!} or are dashed. Line order does not matter in the files read by the estimation programs, whereas it is
+fixed in \code{input_sed.dat} (the text before the equals sign is only a label).
+
+\begin{table}[h]\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+File & Main content \\\midrule
+\code{input_lm.dat} & grid ($\Delta x,\Delta y,N,M$, angle, \code{NoData}); landscape type; thresholds on length, height, slope, drained area (\si{\meter\squared}), Horton order; ridges from junctions; number of sections (\code{rs.dat}); main channel criterion (area 0, length 1, Horton 2); seven save options (0 none, 1 SHP, 2 BIN, 3 both)\\
+\code{dtm.dat} & ASCII matrix of elevations, $N$ rows of $M$ values\\
+\code{hand.dat}, \code{dam_siting.dat} & optional: activate HAND and dam sections\\
+\code{input_dhm.dat} & grid, main channel and outlet section coordinates; $\Delta t$, $k_{isim},k_{fsim},k_{db}$; type (1--4) of each forcing and parameter; SI conversion factors; \code{nr_ist}, \code{nr_st}, \code{nr_sf}, \code{max_it_mc}\\
+\code{constant_mph.dat} & parameters and type-1 forcings (\cref{tab:parametri})\\
+\code{input_theta.dat} & event start date (yyyy-mm-dd) and UTC hour, UTM zone, hemisphere, spacing of sampling points (km), update (1/0)\\
+\code{input_rk1.dat} & UTM zone, hemisphere, update (1/0)\\
+\code{input_geom.dat} & DTM name, $A_{\min}$ (\si{\kilo\meter\squared}), section spacing $\Delta s$ and half-width $w$, reference discharge at the outlet, update (1/0), roughness option, zone, hemisphere, Manning table\\
+\code{input_sed.dat} & classes ($n_c$, diameters, $f_h$, $f_b$), $\rho_s$, $n_p$, $h_{b0}$, $Q_{bf}$, $\tau_{ce}$, $M_{ero}$, $K,LS,C,P$, CFRG, $f_{gw}$\\
+\code{sed_par_node.csv}, \code{sed_par_link.csv} & optional: $K,LS,C,P$ per element\\
+\bottomrule
+\end{tabularx}
+\caption{Input files.}
+\end{table}
+
+\section{Main output files}
+\begin{description}
+  \item[\prog{LANDMARK}] \code{thalweg_pnt.bin}, \code{thalweg_net.bin}, shapefile; with the optional modules \code{hand*.asc}, \code{dam_sites.csv}, \code{dam_best.csv}.
+  \item[\prog{GU}] \code{thalweg_pnt_gu.bin}, \code{node.bin}, \code{link.bin}, \code{node.shp}, \code{link.shp}, \code{gu.asc}.
+  \item[\prog{meteo\_gen}, \prog{par\_gen}, \prog{rg}] \code{node_met.bin}, \code{link_met.bin}; \code{node_par.bin}, \code{link_par.bin}, \code{node_flow_par.bin}, \code{link_flow_par.bin}; \code{node_runoff.bin}, \code{link_runoff.bin}.
+  \item[\prog{sf}, \prog{sf\_sed}] \code{node_flow.bin}, \code{link_flow.bin}, \code{node_iuh.bin}, \code{link_iuh.bin}; with sediment \code{node_sed.bin}, \code{link_sed.bin}, \code{sed_link_summary.csv}, \code{sed_node_summary.csv}.
+  \item[Parameter estimation] \code{theta_ini.dat}, \code{rk1_ini.dat}, \code{geom_ini.dat}, \code{geom_sections.csv} (georeferenced sections, loadable in QGIS), \code{constant_mph_prev.dat}.
+\end{description}
+
+\section{Compilation}
+Compiler: Intel oneAPI Fortran (\code{ifx}), from a Windows terminal with the compiler environment active:
+\begin{lstlisting}[style=shell]
+:: LANDMARK (folder landmark\v3.5; comp_ifx.txt gives the full list)
+ifx /Qipo- /Od -o landmark.exe pnt_net.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 lm_ext.f90 landmark.f90 ...
+
+:: programs of the chain (folder sgwf-v3)
+ifx /Qipo sgwf_mod.f90 sf.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 save_flow.f90 save_iuh.f90 -o sf
+ifx /Qipo sgwf_mod.f90 sed_mod.f90 sf_sed.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 save_flow.f90 save_iuh.f90 -o sf_sed
+ifx theta_gen.f90 -o theta_gen
+ifx rk1_gen.f90  -o rk1_gen
+ifx geom_gen.f90 -o geom_gen
+\end{lstlisting}
+The files \code{comp_ifx.txt}, \code{comp_sed.txt}, \code{comp_theta.txt}, \code{comp_rk1.txt} and \code{comp_geom.txt}
+give the complete command lines, also for \prog{meteo\_gen}, \prog{par\_gen}, \prog{rg} and \prog{GU}. With
+\code{/O2}, \code{ifx} produces an internal error on \code{dpl_ss.f90} of \prog{LANDMARK}, so \code{/Od} is used.
+
+\section{Execution}
+\begin{lstlisting}[style=shell]
+:: once per catchment
+landmark.exe          :: in the folder with input_lm.dat and dtm.dat
+gu.exe                :: (or the QGIS plugin) with input_dhm.dat and the LANDMARK outputs
+rk1_gen.exe  geom_gen.exe       :: optional
+
+:: for each event
+meteo_gen.exe
+theta_gen.exe         :: optional, after writing the date in input_theta.dat
+par_gen.exe
+rg.exe
+sf.exe                :: or sf_sed.exe
+\end{lstlisting}
+Programs work on the folder from which they are launched. What to rerun
+after a change: meteorological data $\to$ \prog{meteo\_gen}, \prog{par\_gen}, \prog{rg}, \prog{sf}; event
+date $\to$ \prog{theta\_gen}, \prog{par\_gen}, \prog{rg}, \prog{sf}; soil parameters $\to$ \prog{par\_gen},
+\prog{rg}, \prog{sf}; channel parameters (including $k_S,b_1,b_2,d_1,d_2$) $\to$ \prog{geom\_gen},
+\prog{par\_gen}, \prog{sf}; only \code{input_sed.dat} or MUSLE factors $\to$ \prog{sf\_sed}.

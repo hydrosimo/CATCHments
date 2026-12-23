@@ -1,0 +1,83 @@
+\chapter{Geomorphic units: GU}
+\label{ch:gu}
+
+\prog{GU} transforms the thalweg network of \prog{LANDMARK} into a topological structure of nodes and links and
+into a partition of the catchment into \emph{geomorphic units}, which replace the regular DTM cells as the
+computational cells of the hydrological model. It is run once per catchment, also through the QGIS plugin
+supplied with the code (preparation of \code{input_dhm.dat}, selection of the closure section on the map,
+execution and loading of nodes, links and \code{gu.asc}).
+
+\section{Inputs}
+\begin{itemize}
+  \item \code{input_dhm.dat}: $\Delta x,\Delta y$, $N$, $M$, lower-left corner, \code{NoData}, identifier of the
+  main \prog{LANDMARK} channel, coordinates $(r_x,r_y)$ of the closure section;
+  \item \code{thalweg_pnt.bin}: for each point, identifier, $(i,j)$, elevation $z$, pointers \code{fldir} and
+  \code{fldir_ss}, drained area $A_{\mathrm{in}}$, \code{upl}, \code{dpl} and contributing points (connections
+  reconstructed by inverting \code{fldir_ss});
+  \item \code{thalweg_net.bin}: for each reach, identifier, number of points, first and last points, receiving
+  reach.
+\end{itemize}
+
+\section{Nodes and links}
+\label{sec:nodilink}
+A \emph{node} is a thalweg point that is (a) the head of a reach, (b) a junction (last point of a tributary) or
+(c) the last point of the reach; a \emph{link} is the segment between two consecutive nodes. The construction is:
+\begin{enumerate}
+  \item the closure cell $(i,j)$ is obtained from $(r_x,r_y)$ and searched among the points of the main reach;
+  \item the upstream points (breadth-first traversal over contributing points) form the catchment;
+  \item for each reach \code{fldir_ss} is followed from the head, creating the head node and the first link; at
+  each point coinciding with the last point of a tributary the current link is closed, the junction node is
+  created or updated (with its list of incoming links) and a new link is opened;
+  \item if the closure section is given, the link containing it is truncated at the closure cell and its final
+  node is moved onto it; otherwise the terminal link of maximum drained area is assumed.
+\end{enumerate}
+
+\paragraph{Length and slope.} Links are visited from downstream to upstream. For a link with initial node $s$ and
+final node $e$,
+\begin{equation}
+L=\mathrm{dpl}(s)-\mathrm{dpl}(e),\qquad
+\sigma=\frac{Z_s-Z_e}{L},
+\label{eq:pend}
+\end{equation}
+with $\mathrm{dpl}$ from \eqref{eq:dpl} and $Z$ the node elevation ($Z_e=0$ if negative). Since propagation
+requires a positive slope, $\sigma\ge\sigma_{\min}=10^{-3}$ is imposed: if $\sigma<\sigma_{\min}$ the upstream
+elevation is reconstructed as $Z_s=Z_e+\sigma_{\min}L$ (with a warning on screen), and the correction is
+transmitted to the upstream links.
+
+\section{Distance--area curve}
+\label{sec:dac}
+To each node and link is associated the curve $(d_k,A_k)$, $k=1,\dots,n_d$:
+\begin{equation}
+d_k=k\,\Delta x,\qquad A_k=\#\bigl\{c\in\mathrm{GU}:\ \delta(c)\le d_k\bigr\},\qquad n_d=\left\lceil \frac{\max_c\delta(c)}{\Delta x}\right\rceil ,
+\label{eq:dac}
+\end{equation}
+where $A_k$ is the \emph{cumulative} number of cells (area $A_k\Delta x\Delta y$) whose distance $\delta(c)$ from
+the closure cell of the unit, measured along the drainage path (difference of \code{dpl}), does not exceed $d_k$.
+\begin{description}
+  \item[Node.] If the node has contributing points not belonging to incoming links (head catchment or
+  non-channelized area at a confluence), the GU is the set of upstream points reached from these predecessors plus
+  the node cell (distance zero); otherwise the curve is trivial ($A=1$, $n_d=1$).
+  \item[Link.] The GU is the set of lateral cells draining into the interior points of the link, with distance
+  $\mathrm{dpl}(c)-\mathrm{dpl}(p)$, $p$ being the interior thalweg point into which they drain; the
+  $n_{\mathrm{pt}}-2$ interior thalweg cells count at zero distance. The total area $A_{n_d}\Delta x\Delta y$ is
+  the lateral area; links with fewer than three points have $A=0$.
+\end{description}
+The curve is the basis of the temporal response of the GU (\cref{sec:iuh}): with constant velocity $v$,
+$t_k=d_k/v$ and $A(t_k)=A_k$ is the time--area curve.
+
+\section{Outputs}
+\begin{itemize}
+  \item \code{node.bin}, \code{link.bin}: identifiers, points, elevations, $n_d$, vectors $d$, $A$ (and $L$,
+  $\sigma$ for links); \code{thalweg_pnt_gu.bin}: points with their GU;
+  \item \code{node.shp}, \code{link.shp}: points and polylines with the main attributes (area in $\mathrm{m}^2$);
+  \item \code{gu.asc}: integer ESRI ASCII raster, $>0$ ($=$ node identifier) for cells draining into a node,
+  $<0$ ($=-$ link identifier) for cells lateral to a link, \code{NoData} outside the catchment; it is used by all
+  subsequent programs.
+\end{itemize}
+
+\section{Remarks}
+The decomposition into nodes and links is exact with respect to the \prog{LANDMARK} network; the only
+approximation is the representation of each GU by a single distance--area curve and by mean values of forcings
+and parameters. The total GU area coincides with the catchment area (control of the cell count against
+$A_{n_d}$). The threshold $A_{\mathrm{th}}$ in \prog{LANDMARK} controls the network density and hence the GU size:
+low thresholds produce many short links with small GUs, high thresholds a few large units.

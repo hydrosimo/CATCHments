@@ -1,0 +1,170 @@
+\chapter{Sediment transport: \prog{sf\_sed}}
+\label{ch:sed}
+
+\prog{sf\_sed} is a copy of \prog{sf} that also solves the sediment balance at each routing step (module
+\code{sed_mod.f90}); liquid discharges are identical. The module is valid at the flood-event scale and is intended to
+estimate orders of magnitude and compare scenarios, not to reproduce long-term morphological evolution.
+
+\section{Conceptual scheme}
+Sediment is divided into $n_c$ classes (three in the example, with diameters $d_i$): \emph{fines} (silt and clay,
+$d<d_f=0.0625\,\mathrm{mm}$), \emph{sand} ($d_f\le d\le2\,\mathrm{mm}$) and \emph{gravel} ($d>2\,\mathrm{mm}$). The
+sources are (a) the hillslopes, through an event-based production model (MUSLE), and (b) the link beds, of assumed
+initial mass, which exchange sediment with the flow; each class is transported with its own law
+(\cref{fig:sedschema}). Coupling is one-way: bed elevation changes do not modify the width, slope and roughness used by
+the hydraulics.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=6mm and 10mm,
+  box/.style={draw,rounded corners=2pt,align=center,minimum height=8mm,inner sep=3pt,font=\small},
+  arr/.style={-{Latex[length=2.2mm]},thick}]
+  \node[box] (hill) {Hillslope\\ MUSLE: $Y$ per event};
+  \node[box,right=of hill] (lat) {Lateral sediment\\ $Q_s^{lat}(t)=Y\,f_{h,i}\,q(t)/V$};
+  \node[box,below=of lat] (link) {Link: bed exchange\\ fines $\to$ settling/erosion\\ sand, gravel $\to$ transport capacity};
+  \node[box,left=of link] (in) {Upstream input\\ $Q_s^{in}$};
+  \node[box,right=of link] (out) {Output $Q_s^{out}$\\ to downstream node};
+  \draw[arr] (hill)--(lat); \draw[arr] (lat)--(link); \draw[arr] (in)--(link); \draw[arr] (link)--(out);
+\end{tikzpicture}
+\caption{Sediment balance in a link for one grain-size class.}
+\label{fig:sedschema}
+\end{figure}
+
+\section{Hillslope sediment production}
+For each GU the event sediment yield is given by MUSLE in the SWAT form \citep{williams1975,neitsch2011}:
+\begin{equation}
+ Y=11.8\,\bigl(Q_{mm}\,q_p\,A_{ha}\bigr)^{0.56}\,K\,C\,P\,LS\,\mathrm{CFRG}\quad[\mathrm{t}],
+\label{eq:musle}
+\end{equation}
+with $Q_{mm}$ event runoff volume [\si{\milli\meter}], $q_p$ peak discharge [\si{\meter\cubed\per\second}], $A_{ha}$
+area [ha], $K$ soil erodibility (US USLE units; $K_{\mathrm{SI}}\approx0.1317\,K_{US}$), $C$ cover factor, $P$
+conservation practice factor, $LS$ topographic factor and CFRG coarse-fragment factor. The runoff used is
+$Q^u_{eff}=Q^{hm}_{sf}+f_{gw}\,Q^{hm}_{gwf}$ (\cref{sec:iuh}), with $f_{gw}\in[0,1]$ user-selectable, $V=\sum_n
+Q^u_{eff}\Delta t_{sf}$ and $q_p=\max_nQ^u_{eff}$. MUSLE replaces the USLE rainfall energy \citep{wischmeier1978} with a
+runoff energy factor and is therefore suited to single events. $Y$ is distributed in time proportionally to the
+hillslope hydrograph and split among classes with fractions $f_{h,i}$:
+\begin{equation}
+ Q_{s,i}^{lat}(t)=\frac{Y\,f_{h,i}}{V}\,Q^u_{eff}(t)\quad[\mathrm{kg\,s^{-1}}]\ \ (\text{after conversion }\mathrm{t}\to\mathrm{kg}).
+\end{equation}
+For nodes the sediment is delivered directly as input to the downstream link; for links it is computed at each step with
+the same proportion.
+
+\subsection{Factors $K$, $C$, $LS$ (\texttt{sed\_prepare.py})}
+The factors can be uniform (\code{input_sed.dat}) or derived for each element by \code{sed_prepare.py}, which uses
+SoilGrids \citep{poggio2021}, ESA WorldCover \citep{zanaga2022} and the DTM:
+\begin{itemize}
+  \item \textbf{Erodibility} (EPIC/Williams form as in SWAT; $s$, $c_l$, $m_s$ sand, clay and silt in \%,
+  $\mathrm{oc}$ organic carbon in \%):
+  \begin{equation}
+   K=f_{csand}\,f_{cl\text{-}si}\,f_{orgc}\,f_{hisand},\qquad
+   f_{csand}=0.2+0.3\,e^{-0.256\,s\,(1-m_s/100)},\ \
+   f_{cl\text{-}si}=\Bigl(\tfrac{m_s}{c_l+m_s}\Bigr)^{0.3},
+  \end{equation}
+  \begin{equation}
+   f_{orgc}=1-\frac{0.25\,\mathrm{oc}}{\mathrm{oc}+e^{3.72-2.95\,\mathrm{oc}}},\qquad
+   f_{hisand}=1-\frac{0.7\,(1-s/100)}{(1-s/100)+e^{-5.51+22.9\,(1-s/100)}},
+  \end{equation}
+  averaged over the two topsoil layers (0--5 and 5--15 cm); comparison with the European erodibility map
+  \citep{panagos2014} is recommended.
+  \item \textbf{Cover factor} $C$: lookup table by land-cover class (e.g.\ $0.0012$ forest, $0.23$ cropland, $0.27$ bare
+  soil, European mean values from \citealt{panagos2015}; for grassland, shrubs and other classes the values are
+  assumptions declared in the script).
+  \item \textbf{Topographic factor} $LS$ (RUSLE, \citealt{renard1997,mccool1987}), with local slope after
+  \citet{horn1981}, $s$ in \% capped at $60\%$:
+  \begin{align}
+   \beta&=\frac{\sin\theta/0.0896}{3(\sin\theta)^{0.8}+0.56},\quad m=\frac{\beta}{1+\beta},\quad
+   L=\Bigl(\frac{\lambda}{22.13}\Bigr)^m,\\
+   S&=\begin{cases}10.8\sin\theta+0.03& s<9\%\\16.8\sin\theta-0.50& s\ge9\%\end{cases},\qquad
+   LS=L\,\max(S,0.05),
+  \end{align}
+  with slope length $\lambda=A_{GU}/(2L_{link})$ limited to $[25,150]\,\mathrm{m}$.
+  \item The factors are arithmetically averaged over the cells of each GU; $P=1$.
+\end{itemize}
+
+\section{Link hydraulics}
+For a link of length $L$ and slope $\sigma$ ($s=\sin\arctan\sigma$) at the mean step discharge $Q\ge10^{-3}\,
+\mathrm{m^3/s}$ the laws of \prog{sf} apply (\cref{sec:geomalveo,sec:mc}):
+\begin{align}
+ W&=W_{sn}Q^{b_1},\quad P=P_{sn}Q^{d_1},\quad A=\left[\frac{Q^{1+2d_1/3}P_{sn}^{2/3}}{k_S\,s^{1/2}}\right]^{3/5},\\
+ R_h&=\frac AP,\quad V=\frac QA,\quad h=\frac AW,\quad
+ \tau=\rho_w\,g\,R_h\,s,\quad C_f=\frac{g\,R_h\,s}{V^2},\quad t_{res}=\frac LV,\\
+ \theta_i&=\frac{\tau}{\rho_w g(\varsigma-1)d_i},\qquad \varsigma=\frac{\rho_s}{\rho_w},
+\end{align}
+with $\tau$ the bed shear stress and $\theta_i$ the Shields parameter of class $i$.
+
+\section{Bed exchange and transport, by class}
+Let $Q_{av,i}=Q^{in}_{s,i}+Q^{lat}_{s,i}$ be the sediment flux entering the link and $M_{b,i}$ the bed mass of class
+$i$. The balance is solved at each step $\Delta t_{sf}$ and masses are never allowed to become negative. If
+$Q<10^{-3}\,\mathrm{m^3/s}$ the incoming and in-transit material is deposited ($Q^{out}_{s,i}=0$).
+
+\subsection{Fines: settling and cohesive erosion}
+The settling velocity is that of \citet{soulsby1997},
+\begin{equation}
+ w_s=\frac{\nu}{d}\left[\sqrt{10.36^2+1.049\,D_*^3}-10.36\right],\qquad
+ D_*=d\left[\frac{(\varsigma-1)\,g}{\nu^2}\right]^{1/3},
+\end{equation}
+the fraction settling within the residence time is $f_d=1-\exp(-w_s\,t_{res}/h)$ and erosion follows the linear law of
+\citet{partheniades1965},
+\begin{equation}
+ E=\min\Bigl\{M_{ero}\max(\tau/\tau_{ce}-1,0)\,W\,L,\ M_{b}/\Delta t_{sf}\Bigr\}.
+\end{equation}
+The balance is
+\begin{equation}
+ Q^{out}_s=Q_{av}(1-f_d)+E,\qquad M_b^{+}=M_b+\bigl(Q_{av}f_d-E\bigr)\Delta t_{sf}.
+\end{equation}
+
+\subsection{Sand and gravel: capacity-limited transport}
+The transport capacity per unit width is expressed through the dimensionless parameter $\Phi$:
+\begin{equation}
+ \Phi=\begin{cases}
+ 0.05\,\theta^{5/2}/C_f & \text{sand } (d\le2\,\mathrm{mm}):\ \text{\citet{engelund1967}},\\[2pt]
+ 3.97\,(\theta-0.0495)_+^{3/2} & \text{gravel}:\ \text{\citet{wong2006}},
+ \end{cases}
+\qquad
+ \mathrm{Cap}=\Phi\sqrt{(\varsigma-1)g\,d^3}\;W\,\rho_s\quad[\mathrm{kg\,s^{-1}}].
+\end{equation}
+The Engelund--Hansen relation is a total-load formula; that of Wong and Parker is the revision of Meyer-Peter and
+M\"uller for bed-load transport. Particles move with velocity $v_p$ lower than that of the water:
+\begin{equation}
+ v_p=\begin{cases}0.8\,V & \text{sand (largely in suspension)},\\
+ 1.5\,(\theta-0.047)_+^{0.6}\sqrt{(\varsigma-1)\,g\,d}\ \ \text{\citep{vanrijn1984}} & \text{gravel (bed-load transport)},\end{cases}
+\end{equation}
+with $10^{-4}\,\mathrm{m/s}\le v_p\le V$. At equilibrium the mass residing in the link is $M_{eq}=\mathrm{Cap}\,L/v_p$.
+With $M_p=M_{tr}+Q_{av}\Delta t_{sf}$ the in-transit plus incoming mass,
+\begin{equation}
+ M_b^{+}=\begin{cases}M_b+(M_p-M_{eq}) & M_p>M_{eq}\ \text{(deposition of the excess)},\\
+ M_b-\min(M_{eq}-M_p,M_b) & M_p\le M_{eq}\ \text{(erosion of the deficit, until the bed is exhausted)},\end{cases}
+\end{equation}
+and the corrected in-transit mass $M_p\leftarrow M_p+\min(\cdot)$ leaves the link in part:
+\begin{equation}
+ Q_s^{out}=\frac{M_p\,\bigl[1-e^{-v_p\Delta t_{sf}/L}\bigr]}{\Delta t_{sf}},\qquad
+ M_{tr}^{+}=M_p\,e^{-v_p\Delta t_{sf}/L}.
+\end{equation}
+This transit-reservoir formulation makes gravel travel more slowly than water, producing a delay and attenuation of the
+sediment peak relative to the liquid one.
+
+\section{Bed, net change and mass balance}
+The initial bed mass of a class in a link is
+\begin{equation}
+ M_{b,i}^0=\rho_s(1-n_p)\,h_{b0}\,W_{ref}\,L\,f_{b,i},\qquad W_{ref}=W_{sn}\bigl(Q_{bf}\,R_A^{0.8}\bigr)^{b_1},
+\end{equation}
+with porosity $n_p$, erodible thickness $h_{b0}$, bankfull discharge at the outlet $Q_{bf}$ (scaled with area,
+exponent $0.8$) and bed class fraction $f_{b,i}$. The net bed change of a link is
+\begin{equation}
+ \Delta M_b=\frac{1}{1000}\sum_i\bigl(M_{b,i}^{fin}-M_{b,i}^{0}\bigr)\quad[\mathrm{t}],
+\end{equation}
+positive for deposition, negative for erosion. Erosion is bounded by the initial mass (hence by $h_{b0}$, which is an
+assumption), deposition is unbounded. At the end of the simulation the global balance is checked,
+\begin{equation}
+ \sum Y+\sum M_b^0=M_{exp}+\sum M_b^{fin}+\sum M_{tr}^{fin},
+\end{equation}
+with $M_{exp}$ the mass leaving the outlet; the closure error is printed.
+
+\section{Parameters and outputs}
+Parameters are in \code{input_sed.dat}: number and diameters of the classes, hillslope $f_h$ and bed $f_b$ fractions,
+$\rho_s$, $n_p$, $h_{b0}$, $Q_{bf}$, $\tau_{ce}$, $M_{ero}$, $K$, $LS$, $C$, $P$, CFRG and $f_{gw}$. Outputs are
+\code{node_sed.bin} and \code{link_sed.bin} (sediment flux by class in time), \code{sed_link_summary.csv} (production,
+initial and final bed mass by class) and \code{sed_node_summary.csv}.
+
+\paragraph{Calibration.} The module contains no calibrated parameters: the values in \code{input_sed_example.dat} are
+starting values. Results depend strongly on $h_{b0}$, the grain-size fractions and $K,C,LS$, and should be compared with
+specific yields and available turbidity or sediment measurements for the basin before quantitative use.

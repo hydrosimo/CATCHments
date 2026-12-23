@@ -1,0 +1,37 @@
+\chapter{Symbols}
+\label{app:simboli}
+
+\begin{longtable}{@{}p{3.2cm}p{9.4cm}p{2.6cm}@{}}
+\toprule
+Symbol & Meaning & Units\\\midrule\endhead
+$\Delta x,\Delta y$ & DTM grid spacing & \si{\meter}\\
+$\Delta t,\ \Delta t_{sf}$ & data time step and routing time step ($\Delta t/n_{sf}$) & \si{\second}\\
+$A_{in}$ & drained area (number of upstream cells) & ---\\
+$d_k,\ A_k$ & distance along the drainage path and cumulative area of the GU & \si{\meter}, cells\\
+$\mathrm{dpl},\ \mathrm{upl}$ & downstream and upstream path length & \si{\meter}\\
+$L,\ \sigma,\ \beta$ & length, slope and angle of the link & \si{\meter}, ---, rad\\
+$p,\ p_n$ & rainfall and net rainfall (on the soil) & \si{\meter\per\second}\\
+$S,\ C_c,\ s_c$ & intercepted water, capacity, relative filling $S/C_c$ & \si{\meter}, \si{\meter}, ---\\
+$\theta_{up},\theta_{low},\theta_r,\theta_s$ & water contents of the layers, residual, saturated & ---\\
+$s,\ s_i$ & relative saturation, mean saturation of the profile & ---\\
+$\lambda,\ c,\ d$ & pore size index and exponents \eqref{eq:cd} & ---\\
+$\psi_s,\ K_s$ & suction and saturated conductivity & \si{\meter}, \si{\meter\per\second}\\
+$Z_{up},Z_{low}$ & layer thicknesses & \si{\meter}\\
+$e_{ip},\ e_i,\ f_e,\ f_i$ & potential evaporation, evaporation from interception, from soil, infiltration & \si{\meter\per\second}\\
+$q_{sf},\ q_{gw}$ & surface runoff and deep drainage & \si{\meter\per\second}\\
+$S_i,\ S_e$ & sorptivity and desorptivity & \si{\meter\per\second^{1/2}}\\
+$\Delta_s,\ \gamma,\ r_a,\ r_s$ & slope of the saturation vapour pressure curve, psychrometric constant, aerodynamic and surface resistances & Pa\,K$^{-1}$, Pa\,K$^{-1}$, \si{\second\per\meter}\\
+$v_{sf},\ v_{gwf}$ & hillslope velocities & \si{\meter\per\second}\\
+$h(t),\ Q^{hm}$ & IUH and discharge at the outlet of the GU & \si{\per\second}, \si{\meter\cubed\per\second}\\
+$W,\ P,\ A$ & width, wetted perimeter, wetted area & \si{\meter}, \si{\meter}, \si{\meter\squared}\\
+$W_0,P_0,b_{1,2},d_{1,2}$ & coefficients and exponents of the hydraulic geometry & \si{\meter}, ---\\
+$R_A$ & drained area ratio \eqref{eq:RA} & ---\\
+$k_S$ & Strickler coefficient & \si{\meter^{1/3}\per\second}\\
+$c,\ X,\ C_u,\ C_{1..4}$ & celerity, Muskingum parameter, Courant number, coefficients & \si{\meter\per\second}, ---\\
+$Y,\ K,\ LS,\ C,\ P$ & MUSLE yield and factors & \si{\tonne}, ---\\
+$d_i,\ f_{h,i},\ f_{b,i}$ & diameter, fraction on the hillslope and in the bed of class $i$ & \si{\meter}, ---\\
+$\tau,\ \theta,\ C_f$ & bed shear stress, Shields parameter, friction coefficient & \si{\pascal}, ---, ---\\
+$M_b,\ M_{tr}$ & mass on the bed and in transit & \si{\kilo\gram}\\
+$Q_s^{in},Q_s^{lat},Q_s^{out}$ & solid fluxes & \si{\kilo\gram\per\second}\\
+\bottomrule
+\end{longtable}

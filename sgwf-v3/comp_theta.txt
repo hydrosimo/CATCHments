@@ -1,0 +1,20 @@
+UMIDITA' INIZIALE DEL SUOLO (theta_gen)
+
+theta_gen e' un programma nuovo e indipendente: non usa e non modifica nessun altro file sorgente.
+Il resto della catena (meteo_gen, par_gen, rg, sf, sf_sed) e' invariato.
+
+Windows:
+
+ifx theta_gen.f90 -o theta_gen
+
+Uso, nella cartella di run (serve la connessione internet; curl e' gia' in Windows 10/11):
+  1. copiare input_theta_example.dat come input_theta.dat e scrivere data e ora (UTC) di inizio evento
+  2. lanciare theta_gen
+  3. par_gen, rg, sf (o sf_sed) come sempre
+
+theta_gen aggiorna da solo rk_theta_up e rk_theta_low in constant_mph.dat (solo quei due valori; il file
+precedente resta in constant_mph_prev.dat). Con "Aggiorna constant_mph.dat = 0" calcola soltanto.
+Se il download non riesce il programma si ferma con un messaggio e constant_mph.dat non viene toccato.
+
+Nella cartella di run servono gu.asc e constant_mph.dat.
+File scritti: theta_gen_download.csv (dati scaricati), theta_ini.dat (risultato), constant_mph_prev.dat.

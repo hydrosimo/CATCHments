@@ -1,0 +1,14 @@
+TRASPORTO SOLIDO (sf_sed)
+
+sf_sed = copia di sf + modulo sed_mod. I file originali (sf.f90, sgwf_mod.f90, ...) non sono modificati.
+sed_mod.f90 va subito dopo sgwf_mod.f90. Il resto della catena (meteo_gen, par_gen, rg) e' invariato.
+
+Windows:
+
+ifx /Qipo sgwf_mod.f90 sed_mod.f90 sf_sed.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 save_flow.f90 save_iuh.f90 -o sf_sed
+
+ifx /debug:full /traceback /check:all sgwf_mod.f90 sed_mod.f90 sf_sed.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 save_flow.f90 save_iuh.f90 -o sf_sed
+
+Per lanciarlo servono, oltre ai file di sempre, nella cartella di run:
+  input_sed.dat       (parametri del sedimento, vedi input_sed_example.dat)
+  sed_par_node.csv, sed_par_link.csv   (opzionali: fattori MUSLE per elemento, da tools/sed_prepare.py)

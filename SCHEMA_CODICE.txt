@@ -1,0 +1,255 @@
+================================================================================
+ CATCHments - SCHEMA DEL CODICE, INPUT E OUTPUT
+ (aggiornato al 16/11/2026)
+================================================================================
+
+ (N) = programma o file nuovo. Tutto il resto e' il codice originale, invariato.
+
+--------------------------------------------------------------------------------
+ 1. SCHEMA CONCETTUALE
+--------------------------------------------------------------------------------
+
+  DTM
+   |
+   v
+  LANDMARK ----> reticolo dei talweg e delle creste
+   |
+   v
+  GU (plugin QGIS) ----> nodi, link e versanti di ciascuno
+   |                     (gu.asc, node.bin, link.bin)
+   |
+   |        dati meteo (pioggia, T, vento, ...)
+   |                 |
+   |                 v
+   +----------> METEO_GEN ----> forzanti per ogni nodo e link
+   |
+   |   DTM 1 m   ----> GEOM_GEN (N) ---+
+   |   SoilGrids ----> RK1_GEN (N) ----+----> constant_mph.dat (W_R0_sn_c,
+   |   ERA5-Land ----> THETA_GEN (N) --+      P_R0_sn_c, rK_1, rk_theta)
+   |                 |
+   |                 v
+   +----------> PAR_GEN ----> parametri per ogni nodo e link
+   |                 |
+   |                 v
+   +----------> RG ----> deflusso prodotto da ogni versante (bilancio del suolo)
+   |                 |
+   |                 v
+   +----------> SF ----> portate lungo il reticolo (Muskingum-Cunge)
+                oppure
+                SF_SED (N) ----> le stesse portate + trasporto solido
+                     |
+                     v
+                MATLAB: dhm_bin_v2 (figure), dhm_video (video)
+
+  La logica e' in quattro passi:
+   1. il terreno definisce la struttura (nodi, link, versanti);
+   2. il meteo e i parametri vengono distribuiti su quella struttura;
+   3. ogni versante trasforma la pioggia in deflusso;
+   4. il reticolo propaga acqua e sedimento fino alla sezione di chiusura.
+
+
+--------------------------------------------------------------------------------
+ 2. ORDINE DI LANCIO (nella cartella di run)
+--------------------------------------------------------------------------------
+
+   1. meteo_gen
+   2. rk1_gen      (N) una volta per bacino
+   3. geom_gen     (N) una volta per bacino
+   4. theta_gen    (N) a ogni nuovo evento, dopo aver scritto la data in
+                       input_theta.dat
+   5. par_gen
+   6. rg
+   7. sf   oppure   sf_sed (N)
+
+  rk1_gen, geom_gen e theta_gen scrivono solo su constant_mph.dat, che e' letto
+  da par_gen: vanno lanciati prima di par_gen. Se non si lanciano, la catena
+  gira come prima con i valori presenti in constant_mph.dat.
+
+  I programmi lavorano sulla cartella da cui vengono lanciati, non su quella
+  dove si trova l'eseguibile.
+
+
+--------------------------------------------------------------------------------
+ 3. PROGRAMMI
+--------------------------------------------------------------------------------
+
+  LANDMARK
+     cosa fa : estrae reticolo e creste dal DTM
+     legge   : DTM, input_lm.dat
+     scrive  : thalweg_pnt.bin, thalweg_net.bin, shapefile
+
+  GU (plugin QGIS)
+     cosa fa : divide il bacino in nodi, link e relativi versanti
+     legge   : uscite di LANDMARK
+     scrive  : gu.asc, node.bin, link.bin, thalweg_pnt_gu.bin, node.shp, link.shp
+
+  meteo_gen
+     cosa fa : porta i dati meteo su ogni nodo e link
+     legge   : input_dhm.dat, constant_mph.dat, meteo\...\input_dhm\*.dat
+     scrive  : node_met.bin, link_met.bin
+
+  rk1_gen (N)
+     cosa fa : stima rK_1 dalla tessitura del suolo
+               (SoilGrids 250 m -> Saxton e Rawls 2006 -> media armonica sugli
+               strati fino a Z_up+Z_low -> media geometrica sul bacino)
+     legge   : input_rk1.dat, gu.asc, constant_mph.dat, SoilGrids (internet)
+     scrive  : rk1_ini.dat, rk1_gen_download\, aggiorna constant_mph.dat
+
+  geom_gen (N)
+     cosa fa : stima W_R0_sn_c e P_R0_sn_c dalle sezioni trasversali del DTM
+               (sezioni a passo costante lungo i link -> larghezza, perimetro
+               e portata di Strickler al crescere del livello -> adattamento
+               delle leggi W(Q) e P(Q) usate da sf -> mediana delle sezioni).
+               Se richiesto stima anche rkS_sf_c dalla copertura del suolo a
+               10 m (Manning per classe -> scabrezza composta sul perimetro
+               bagnato -> media delle sezioni)
+     legge   : input_geom.dat, input_dhm.dat, constant_mph.dat, thalweg_pnt.bin,
+               node.bin, link.bin, DTM ad alta risoluzione (GeoTIFF non
+               compresso); copertura del suolo Sentinel-2 10 m (internet) solo
+               se si chiede la scabrezza
+     scrive  : geom_ini.dat, geom_sections.csv, geom_gen_download\, aggiorna
+               constant_mph.dat (W_R0_sn_c, P_R0_sn_c e, se richiesto, rkS_sf_c)
+
+  theta_gen (N)
+     cosa fa : stima l'umidita' iniziale del suolo alla data dell'evento
+               (ERA5-Land -> media sul bacino -> rk_theta = (theta-theta_r)/
+               (rn-theta_r) per lo strato superiore e per quello inferiore)
+     legge   : input_theta.dat, gu.asc, constant_mph.dat, ERA5-Land (internet)
+     scrive  : theta_ini.dat, theta_gen_download.csv, aggiorna constant_mph.dat
+
+  par_gen
+     cosa fa : assegna i parametri a ogni nodo e link
+     legge   : input_dhm.dat, constant_mph.dat, eventuali parameters\...\*.dat
+     scrive  : node_par.bin, link_par.bin, node_flow_par.bin, link_flow_par.bin
+
+  rg
+     cosa fa : bilancio idrologico del suolo: pioggia -> deflusso superficiale
+               e sotterraneo di ogni versante
+     legge   : node_met.bin, link_met.bin, node_par.bin, link_par.bin
+     scrive  : node_runoff.bin, link_runoff.bin
+
+  sf
+     cosa fa : propaga il deflusso nel reticolo (Muskingum-Cunge)
+     legge   : node_runoff.bin, link_runoff.bin, node_flow_par.bin,
+               link_flow_par.bin
+     scrive  : node_flow.bin, link_flow.bin, node_iuh.bin, link_iuh.bin
+
+  sf_sed (N)
+     cosa fa : come sf, piu' produzione di sedimento dai versanti (MUSLE) e
+               trasporto nel reticolo (fini, sabbia, ghiaia). Le portate sono
+               identiche a quelle di sf.
+     legge   : come sf, piu' input_sed.dat e (opzionali) sed_par_node.csv,
+               sed_par_link.csv
+     scrive  : come sf, piu' node_sed.bin, link_sed.bin, sed_link_summary.csv,
+               sed_node_summary.csv
+
+  dhm_bin_v2.m (N, MATLAB)
+     cosa fa : figure di portate e sedimento; se il sedimento manca lo segnala
+     legge   : i .bin dei risultati, input_dhm.dat
+     scrive  : figure
+
+  dhm_video.m (N, MATLAB)
+     cosa fa : video della propagazione di portata e trasporto solido
+     legge   : i .bin dei risultati, link.shp, mappa di sfondo (opzionale, da
+               dhm_basemap.py)
+     scrive  : file MP4
+
+  sed_prepare.py (N, Python di QGIS)
+     cosa fa : fattori MUSLE K, LS, C per ogni nodo e link
+     legge   : gu.asc, DTM, SoilGrids, ESA WorldCover
+     scrive  : sed_par_node.csv, sed_par_link.csv
+
+
+--------------------------------------------------------------------------------
+ 4. FILE DI INPUT (gestiti dall'utente)
+--------------------------------------------------------------------------------
+
+  input_dhm.dat
+     griglia, passo e durata della simulazione, tipo di ogni input (uniforme o
+     distribuito), passi di calcolo
+
+  constant_mph.dat
+     valori dei parametri uniformi: suolo (rK_1, rn, rk_theta, psi_1, ...),
+     vegetazione (LAI, Cc), alvei (W_R0, rkS_sf_c, v_gwf, ...)
+
+  meteo\p\input_dhm\p.dat  e simili
+     serie temporali di pioggia e delle altre grandezze meteo
+
+  input_sed.dat
+     parametri del sedimento: classi granulometriche, spessore del letto, soglie
+     di erosione, fattori MUSLE di default.
+     Attenzione: i commenti non devono contenere il carattere "="
+
+  sed_par_node.csv, sed_par_link.csv
+     fattori MUSLE (K, LS, C, P) per ogni elemento; opzionali
+
+  input_theta.dat
+     data e ora (UTC) di inizio evento, fuso UTM, opzione di aggiornamento
+
+  input_rk1.dat
+     fuso UTM, opzione di aggiornamento
+
+  input_geom.dat
+     nome del DTM ad alta risoluzione, area drenata minima, passo e
+     semi-larghezza delle sezioni, portata di riferimento alla chiusura,
+     opzione di aggiornamento; opzione scabrezza, fuso UTM e Manning delle
+     classi di copertura del suolo
+
+
+--------------------------------------------------------------------------------
+ 5. FILE DI OUTPUT PRINCIPALI
+--------------------------------------------------------------------------------
+
+  node_flow.bin, link_flow.bin
+     portate nel tempo per ogni nodo e link (contributo superficiale,
+     contributo sotterraneo, portata in uscita)
+
+  node_runoff.bin, link_runoff.bin
+     deflusso prodotto da ogni versante e stato del suolo
+
+  node_iuh.bin, link_iuh.bin
+     risposta dei versanti (idrogramma unitario)
+
+  node_sed.bin, link_sed.bin
+     portata solida nel tempo per classe (fini, sabbia, ghiaia) e deposito sul
+     letto
+
+  sed_link_summary.csv, sed_node_summary.csv
+     bilancio del sedimento per elemento: prodotto, transitato, eroso,
+     depositato
+
+  rk1_ini.dat, theta_ini.dat, geom_ini.dat
+     valore calcolato e dettaglio di come e' stato ottenuto
+
+  geom_sections.csv
+     una riga per sezione trasversale (x, y, area drenata, larghezza, perimetro
+     e tirante alla portata di riferimento); si carica in QGIS come punti
+
+  constant_mph_prev.dat
+     copia di constant_mph.dat prima dell'ultimo aggiornamento automatico
+     (viene sovrascritta a ogni lancio di rk1_gen, geom_gen o theta_gen)
+
+
+--------------------------------------------------------------------------------
+ 6. COSA RILANCIARE QUANDO SI CAMBIA QUALCOSA
+--------------------------------------------------------------------------------
+
+  dati meteo ............................ meteo_gen, par_gen, rg, sf / sf_sed
+  data dell'evento ...................... theta_gen, par_gen, rg, sf / sf_sed
+  parametri del suolo ................... par_gen, rg, sf / sf_sed
+  parametri degli alvei ................. par_gen, sf / sf_sed
+  rkS_sf_c, b1, b2, d1, d2 .............. geom_gen, par_gen, sf / sf_sed
+  solo input_sed.dat o fattori MUSLE .... sf_sed
+
+
+--------------------------------------------------------------------------------
+ 7. COMPILAZIONE (Windows, dalla cartella sgwf-v3)
+--------------------------------------------------------------------------------
+
+  programmi originali ......... comp_ifx.txt
+  sf_sed ...................... comp_sed.txt
+  theta_gen ................... ifx theta_gen.f90 -o theta_gen
+  rk1_gen ..................... ifx rk1_gen.f90 -o rk1_gen
+  geom_gen .................... ifx geom_gen.f90 -o geom_gen
+
+================================================================================

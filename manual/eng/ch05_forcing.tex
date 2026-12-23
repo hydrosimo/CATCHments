@@ -1,0 +1,59 @@
+\chapter{Forcings and parameters: \prog{meteo\_gen} and \prog{par\_gen}}
+\label{ch:forzanti}
+
+Both programs read \code{input_dhm.dat} and \code{constant_mph.dat}, load the node--link structure (\code{load_gmu}), apply the selected input type (\cref{sec:tipi}) to each variable, average it over each GU (\cref{sec:hmu}) and write the binary files read by \prog{rg} and \prog{sf}. \prog{meteo_gen} handles the forcings, \prog{par_gen} the parameters.
+
+\section{Meteorological forcings}
+\label{sec:meteo}
+\begin{table}[t]\centering
+\begin{symtable}
+$p$ \code{p} & precipitation intensity & \si{\meter\per\second}\\
+$p_a$ \code{p_a} & atmospheric pressure & \si{\pascal}\\
+$T_{z1}$ \code{T_z1} & temperature at the evaporating surface & \si{\kelvin}\\
+$T_{z2}$ \code{T_z2} & temperature at the measurement height & \si{\kelvin}\\
+$u_{z2}$ \code{u_z2} & wind speed at the measurement height & \si{\meter\per\second}\\
+$rh_{z2}$ \code{rh_z2} & relative humidity at the measurement height & ---\\
+$Q_n$ \code{Qn} & net radiation & \si{\watt\per\meter\squared}\\
+\end{symtable}
+\caption{Meteorological forcings.}
+\end{table}
+Each forcing is converted to SI units by a conversion factor declared in \code{input_dhm.dat} (e.g.\ $3.6\times10^{6}$ from \si{\milli\meter\per\hour} to \si{\meter\per\second}; $100$ for humidity in percent; \SI{273.15}{} as an additive term from \si{\celsius} to \si{\kelvin}). $T_{z1}$ is used for the saturation properties; $T_{z2}$, $u_{z2}$ and $rh_{z2}$ refer to the measurement height $z_2$, fixed in the code (\SI{5}{\meter}, variable \code{z_misure} in \code{ep.f90}) and to be changed, with recompilation, for different heights.
+
+Uniform series (type 3) apply to catchments with a single station; Thiessen polygons (\cref{sec:tipi}) to several rain gauges; non-stationary rasters (type 4) to radar or reanalysis products. The assumption of a forcing constant over the GU is acceptable only if the GU is small compared with the spatial correlation scale of rainfall.
+
+\section{Soil, vegetation and channel parameters}
+\label{sec:param}
+\begin{table}[t]\centering
+\begin{symtable}
+\multicolumn{3}{@{}l}{\textit{Initial conditions}}\\
+$\rho_S$ \code{rk_Storage} & initial filling degree of the canopy & ---\\
+$\rho_{up}$, $\rho_{low}$ \code{rk_theta_up}, \code{rk_theta_low} & initial degree of saturation of the upper and lower soil layer, $\rho=(\theta-\theta_r)/(\theta_s-\theta_r)$ & ---\\
+\multicolumn{3}{@{}l}{\textit{Vegetation}}\\
+$h$ \code{h} & vegetation height & \si{\meter}\\
+$LAI$ \code{LAI} & leaf area index & ---\\
+$C_c$ \code{Cc} & canopy storage capacity & \si{\meter}\\
+$r_{l,\min},\,r_{l,\max}$ \code{rl_min}, \code{rl_max} & minimum and maximum leaf resistance to vapor diffusion & \si{\second\per\meter}\\
+\multicolumn{3}{@{}l}{\textit{Soil (two layers)}}\\
+$\theta_r$ \code{theta_r} & residual water content & ---\\
+$\theta_s$ \code{rn} & water content at saturation (effective porosity) & ---\\
+$\lambda$ \code{rm} & pore-size distribution index (Brooks--Corey) & ---\\
+$\psi_s$ \code{psi_1} & suction head of the saturated soil, $\psi_s>0$ & \si{\meter}\\
+$K_s$ \code{rK_1} & saturated hydraulic conductivity & \si{\meter\per\second}\\
+$Z_{up},\,Z_{low}$ \code{Z_up}, \code{Z_low} & thickness of the upper and lower layer & \si{\meter}\\
+\multicolumn{3}{@{}l}{\textit{Propagation}}\\
+$v_{sf},\,v_{gwf}$ \code{v_sf}, \code{v_gwf} & surface and subsurface flow velocity on the hillslopes & \si{\meter\per\second}\\
+$W_0,\,P_0$ \code{W_R0_sn_c}, \code{P_R0_sn_c} & reference width and wetted perimeter at the closure & \si{\meter}\\
+$b_1,d_1$ \code{b1_sn_c}, \code{d1_sn_c} & \emph{at-a-station} exponents of $W$ and $P$ & ---\\
+$b_2,d_2$ \code{b2_sn_c}, \code{d2_sn_c} & \emph{downstream} exponents of $W$ and $P$ & ---\\
+$k_S$ \code{rkS_sf_c} & Strickler roughness coefficient $=1/n$ & \si{\meter^{1/3}\per\second}\\
+$\varepsilon_Q$ \code{eQ_sf_outflow} & tolerance on the Muskingum--Cunge iteration & \si{\meter\cubed\per\second}\\
+\end{symtable}
+\caption{Parameters of \code{constant_mph.dat} (type 1) or of the rasters/series in the \code{parameters/} folders.}
+\label{tab:parametri}
+\end{table}
+The parameters of \cref{tab:parametri} are physically based and can be derived from territorial data: soil maps and pedotransfer functions (\cref{ch:stima}) for $\theta_r,\theta_s,\lambda,\psi_s,K_s$; Earth observation products (e.g.\ Copernicus Land Monitoring Service LAI, GEDI canopy height) for $LAI$ and $h$. $C_c$ increases with $LAI$ and cover type and is user-assigned.
+
+\paragraph{Note.} $W_0$ and $P_0$ refer to the \emph{relative} drained area $R_A$ (\cref{eq:RA}): they are the coefficients of a scaling law, not the actual width at the closure, and are estimated from measured cross sections (\cref{sec:geom}).
+
+\section{Output files}
+\prog{meteo_gen} writes \code{node_met.bin} and \code{link_met.bin}; \prog{par_gen} writes \code{node_par.bin}, \code{link_par.bin} (soil and vegetation) and \code{node_flow_par.bin}, \code{link_flow_par.bin} (propagation). Non-stationary variables (types 3 and 4) are stored for every simulation time interval, the others once.

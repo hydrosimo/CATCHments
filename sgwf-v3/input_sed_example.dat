@@ -1,0 +1,44 @@
+! input_sed.dat  -  parameters of the sediment module (sf_sed)
+! Copy this file in the run folder as input_sed.dat and edit it.
+! Lines are read in this order; the text before the sign "equal" is only a label.
+! Do not use the sign "equal" in comments.
+!
+! ---------------- GRAIN CLASSES ----------------
+! number of classes
+nc_sed = 3
+! class diameters (m): fines (silt/clay) < 0.0625 mm, sand 0.0625-2 mm, gravel > 2 mm
+d_c = 0.00002 0.0005 0.02
+! fraction of each class in the sediment produced by the hillslopes (the sum must be 1)
+f_hill = 0.5 0.4 0.1
+! fraction of each class in the erodible channel bed (the sum must be 1)
+f_bed = 0.05 0.35 0.60
+!
+! ---------------- PHYSICAL ----------------
+! sediment density (kg/m3)
+rho_s = 2650
+! bed porosity (-)
+poros = 0.4
+! thickness of the erodible bed layer (m)
+hb0 = 0.3
+! reference (bankfull) discharge AT THE OUTLET to size the initial bed store (m3/s);
+! for each link it is scaled with (upslope area / basin area)^0.8
+Q_bf = 10
+! critical shear stress for erosion of fines (Pa)
+tau_ce = 1.0
+! erosion rate constant of fines, Partheniades (kg/m2/s)
+M_ero = 1.0e-4
+!
+! ---------------- MUSLE (uniform on the basin) ----------------
+! soil erodibility K in SWAT units, numerically equal to the US customary K
+! (typical 0.1-0.5). From the SI value of ESDAC (t ha h/(ha MJ mm)) divide by 0.1317
+K_usle = 0.30
+! topographic factor LS (-)
+LS_usle = 1.0
+! cover factor C (-)
+C_usle = 0.1
+! support practice factor P (-)
+P_usle = 1.0
+! coarse fragment factor (-)
+CFRG_usle = 1.0
+! runoff of MUSLE is Q_hm_sf plus f times Q_hm_gwf (0 for surface only, 1 for all the lateral flow)
+f_gwf_musle = 1.0

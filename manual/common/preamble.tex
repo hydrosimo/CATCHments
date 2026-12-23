@@ -1,0 +1,75 @@
+% ============================================================================
+%  CATCHments reference manual - preamble shared by the Italian and English
+%  editions. The language (babel) is chosen in the main file BEFORE this file
+%  is read.
+% ============================================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{underscore}   % "_" usabile nel testo (nomi di file e di programmi)
+\usepackage{microtype}
+\usepackage[a4paper,inner=28mm,outer=24mm,top=30mm,bottom=30mm]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{siunitx}
+\sisetup{per-mode=symbol,inter-unit-product=\ensuremath{{}\cdot{}},detect-all}
+\usepackage{graphicx}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage[authoryear,round,sort&compress]{natbib}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+% ---------------------------------------------------------------- colours
+\definecolor{cmblue}{HTML}{1F3A5F}
+\definecolor{cmgreen}{HTML}{3B7A57}
+\definecolor{cmgrey}{HTML}{666666}
+
+% ------------------------------------------------------------ code listings
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\bfseries\color{cmblue},
+  commentstyle=\itshape\color{cmgrey},
+  breaklines=true, frame=single, framerule=0.3pt, rulecolor=\color{cmgrey},
+  columns=fullflexible, keepspaces=true, showstringspaces=false
+}
+\lstdefinestyle{shell}{language=bash,numbers=none}
+\lstdefinestyle{inp}{language={},numbers=none,basicstyle=\ttfamily\footnotesize}
+
+% ------------------------------------------------------------ page headers
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE,RO]{\footnotesize\textsc{CATCHments}}
+\fancyhead[RE,LO]{\footnotesize\leftmark}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+% ---------------------------------------------------------------- macros
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}          % file / routine names
+\newcommand{\prog}[1]{\textsf{\textbf{#1}}}               % program names
+\newcommand{\vv}[1]{\mathbf{#1}}
+\newcommand{\dd}{\,\mathrm{d}}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\parindent}{0pt}
+\emergencystretch=4em
+\setlength{\parskip}{0.55em}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+% Table of symbols: 3 columns (symbol, meaning, unit)
+\newenvironment{symtable}
+  {\par\small\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}p{8.9cm}>{\raggedright\arraybackslash}p{3.0cm}@{}}\toprule}
+  {\bottomrule\end{tabular}\par\normalsize}
+
+% Boxes used for remarks on the implementation
+\usepackage[most]{tcolorbox}
+\newtcolorbox{implbox}[1][]{enhanced,breakable,colback=cmblue!4,colframe=cmblue!60,
+  boxrule=0.4pt,arc=1.5pt,left=4pt,right=4pt,top=3pt,bottom=3pt,fonttitle=\bfseries\small,
+  title={#1}}

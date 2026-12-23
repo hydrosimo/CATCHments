@@ -1,0 +1,7 @@
+! HAND_MAP - parametri
+A_ch_km2      = 1.0     ! area minima per definire il reticolo (km2)
+h_storage     = 1.0     ! tirante massimo sul recapito per le zone di accumulo (m)
+d_max         = 1500    ! distanza massima dal reticolo lungo il deflusso (m)
+slope_max     = 0.03    ! pendenza locale massima delle zone di accumulo
+A_zone_min_ha = 5       ! area minima di una zona (ha)
+write_slope   = 1

@@ -1,0 +1,36 @@
+\chapter{Post-processing and visualisation}
+\label{ch:post}
+
+Binary results are read and displayed by MATLAB routines, without additional toolboxes.
+
+\section{Reading the results and checks}
+\code{dhm_bin_v2.m} reads \code{input_dhm.dat} (label-based reader, independent of the
+order of the lines), the node--link structure and the files of \prog{meteo\_gen}, \prog{par\_gen}, \prog{rg}
+and \prog{sf}; if the sediment files (\code{node_sed.bin}, \code{link_sed.bin}) are absent, the corresponding
+part is skipped. It produces time series at selected sections, profiles along the network
+and mass-conservation checks:
+\begin{itemize}
+  \item \textbf{node balance}: incoming water (effective rainfall and fluxes from incoming links) against
+  outgoing water (evaporation, surface and subsurface runoff convolved with the IUH) plus soil storage
+  change, with percentage error;
+  \item \textbf{link balance}: fluxes from nodes and lateral contributions (\code{qq_overland})
+  against the outflow (\code{Q_out_sf}), as an indicator of numerical losses in routing
+  (check that can be enabled in the code);
+  \item \textbf{IUH}: zero difference between inflow and outflow integrals for each unit.
+\end{itemize}
+For sediment it prints the closing summary (volume, cumulative concentration, peak per class) and the
+global balance; \code{sed_plot.m} produces the yield-per-link and net bed-change figures
+(\cref{ch:sed}). \code{read_sed.m} and \code{make_sed_par.m} read the sediment files and prepare the
+MUSLE factors.
+
+\section{Propagation video}
+\code{dhm_video.m} produces a movie (MP4) of discharge and sediment transport propagation over the network, with an
+integrated \emph{shapefile} reader; segment width and colour represent discharge
+or concentration, normalized with the options \code{'wmax'} and \code{'scale'}. As an optional cartographic background,
+\code{dhm_basemap.py} (QGIS Python) assembles an image from map services and creates the
+catchment mask from \code{gu.asc}; use of the images is subject to the provider's terms.
+
+\section{Recommended use of the results}
+Discharge peaks and arrival times should be compared with measurements at the section of
+interest; balances must close within numerical precision. For sediment, event totals
+at the outlet should be compared with known specific yields, accounting for the uncertainty of $K,C,LS$ and $h_{b0}$.

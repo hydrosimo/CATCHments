@@ -1,0 +1,113 @@
+\chapter{Introduction}
+\label{ch:intro}
+
+\section{Purpose and scope}
+CATCHments is a physically based distributed hydrological model built on a \emph{geomorphological}
+discretization of the catchment rather than on a regular grid. It simulates, at event scale or over
+continuous periods, rainfall--runoff transformation, flood routing in the drainage network and, in the
+extended version, sediment transport (fine sediment, sand and gravel) with hillslope sediment production.
+It is designed for mountain and hilly catchments from a few to a few thousand
+km\textsuperscript{2}, where the hydrological response is dominated by the structure of the drainage
+network; it is written in Fortran 2003, with post-processing in MATLAB.
+
+The model rests on four design choices.
+\begin{enumerate}
+  \item \textbf{The terrain defines the structure.} The network of thalwegs and ridges is extracted
+  from the digital terrain model (DTM) without altering it (no depression filling or data removal),
+  using a non-dispersive flow-direction method
+  \citep{orlandini2003,orlandini2009,orlandini2014,moretti2023}.
+  \item \textbf{Computational cells are geomorphological units.} The catchment is decomposed into nodes, links
+  (channel reaches) and the hillslope areas draining into each of them; the response of each unit is
+  governed by a distance--area curve computed along the drainage path.
+  \item \textbf{Vertical processes are solved locally} with a two-layer soil and vegetation-canopy water
+  balance (Penman--Monteith, infiltration with the time-compression approximation, Brooks--Corey
+  relations) \citep{orlandini1999}.
+  \item \textbf{Network routing is hydraulic}: variable-parameter Muskingum--Cunge
+  \citep{cunge1969,ponce1978}, with channel geometry given by hydraulic geometry relations
+  \citep{leopold1953,orlandini1998}.
+\end{enumerate}
+
+\section{Position with respect to other models}
+CATCHments belongs to the tradition of physically based distributed models such as
+SHE/MIKE-SHE \citep{abbott1986} and HYDROTEL \citep{fortin2001}, and to that of models using the
+geomorphological structure of the catchment as the driver of the response, from the geomorphological
+instantaneous unit hydrograph \citep{rodriguez1979,gupta1980,rinaldo1991} to TOPMODEL \citep{beven1979}; the
+vertical water balance recalls the simplicity of ARNO \citep{todini1996} but is solved with physically
+based equations. Compared with regular-grid models:
+\begin{itemize}
+  \item the number of computational elements equals the number of nodes and links (tens to thousands), not of
+  DTM cells (millions), reducing the cost by orders of magnitude;
+  \item the topology depends on the DTM resolution but the hydrological cost does not, so the DTM can be used at
+  the highest available resolution;
+  \item the partition into headwater hillslopes and lateral link areas assigns differentiated response times to
+  each element through the distance--area curve.
+\end{itemize}
+
+\section{Model structure}
+\Cref{fig:catena} shows the computational chain: the programs are stand-alone executables that communicate
+through files, each reading the outputs of the previous ones. \Cref{tab:programmi} summarizes their functions and outputs.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=7mm and 9mm,
+  box/.style={draw,rounded corners=2pt,align=center,minimum height=8mm,inner sep=3pt,font=\small},
+  new/.style={box,fill=cmgreen!10},
+  old/.style={box,fill=cmblue!8},
+  arr/.style={-{Latex[length=2.2mm]},thick}]
+  \node[old] (dtm) {DTM};
+  \node[old,right=of dtm] (lm) {\prog{LANDMARK}\\ network and ridges};
+  \node[old,right=of lm] (gu) {\prog{GU}\\ nodes, links, hillslopes};
+  \node[old,below=of gu] (met) {\prog{meteo\_gen}\\ forcings};
+  \node[new,left=of met] (gen) {\prog{theta\_gen, rk1\_gen,}\\\prog{geom\_gen}\\ parameter estimation};
+  \node[old,below=of met] (par) {\prog{par\_gen}\\ parameters};
+  \node[old,below=of par] (rg) {\prog{rg}\\ hillslope runoff};
+  \node[old,below=of rg,xshift=-2.2cm] (sf) {\prog{sf}\\ routing};
+  \node[new,below=of rg,xshift=2.2cm] (sed) {\prog{sf\_sed}\\ routing + sediment};
+  \node[old,below=of sf,xshift=2.2cm] (pp) {MATLAB post-processing};
+  \draw[arr] (dtm)--(lm); \draw[arr] (lm)--(gu); \draw[arr] (gu)--(met);
+  \draw[arr] (gen)--(par); \draw[arr] (met)--(par); \draw[arr] (par)--(rg);
+  \draw[arr] (rg)--(sf); \draw[arr] (rg)--(sed); \draw[arr] (sf)--(pp); \draw[arr] (sed)--(pp);
+\end{tikzpicture}
+\caption{Computational chain. Programs introduced with the most recent extensions (automatic parameter
+estimation and sediment transport) are shown in green. \prog{rg} and \prog{sf} are run once per event; \prog{LANDMARK} and \prog{GU} once per catchment.}
+\label{fig:catena}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Program & Function & Main outputs \\ \midrule
+\prog{LANDMARK} & thalweg network, D8-LTD flow directions, ridges, endorheic basins, HAND, dam sections & \code{thalweg_pnt.bin}, \code{thalweg_net.bin}, shapefile \\
+\prog{GU} & nodes, links, hillslopes, distance--area curves & \code{node.bin}, \code{link.bin}, \code{gu.asc} \\
+\prog{meteo\_gen} & meteorological forcings on nodes and links & \code{node_met.bin}, \code{link_met.bin} \\
+\prog{theta\_gen}, \prog{rk1\_gen}, \prog{geom\_gen} & initial moisture, hydraulic conductivity, channel geometry and roughness from Earth observation and the DTM & update \code{constant_mph.dat} \\
+\prog{par\_gen} & soil, vegetation and channel parameters on nodes and links & \code{node_par.bin}, \code{link_par.bin}, \code{*_flow_par.bin} \\
+\prog{rg} & vertical hydrological balance, surface and subsurface runoff & \code{node_runoff.bin}, \code{link_runoff.bin} \\
+\prog{sf} & hillslope IUH and Muskingum--Cunge routing & \code{node_flow.bin}, \code{link_flow.bin} \\
+\prog{sf\_sed} & as \prog{sf}, with sediment production and transport & + \code{node_sed.bin}, \code{link_sed.bin} \\
+\bottomrule
+\end{tabularx}
+\caption{Programs of the chain and their files.}
+\label{tab:programmi}
+\end{table}
+
+\section{Strengths}
+\begin{itemize}
+  \item \textbf{Terrain-consistent structure.} D8-LTD flow directions reduce the dispersion and directional
+  bias of classical D8 \citep{orlandini2003,orlandini2014}; the DTM is not modified.
+  \item \textbf{Efficiency.} The cost is proportional to the number of network elements; terrain analysis is
+  performed once per catchment.
+  \item \textbf{Physically based vertical processes}, with few physically meaningful parameters that can be
+  estimated from territorial data, also automatically from Earth observation with a single input date.
+  \item \textbf{Modularity and traceability.} Each step writes documented binary files; the chain can be
+  restarted from any point and the estimation programs keep the previous file.
+  \item \textbf{Verifiable mass balance} for both water and sediment.
+\end{itemize}
+
+\section{Declared limitations}
+Limitations are discussed in \cref{ch:limiti}. In brief: routing is one-dimensional
+and does not describe flooding or backwater; sediment transport is one-way coupled (the bed does not
+modify the hydraulics) and valid at event scale; uniform parameters are first-approximation estimates
+requiring calibration; infiltration is two-layer and does not resolve the full
+redistribution of the Richards equation.

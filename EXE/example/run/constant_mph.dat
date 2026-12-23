@@ -1,0 +1,44 @@
+------------------------------------------------------------------------------
+! METEO DATA time and space constant (run METEO_GEN, PAR_GEN, RG, SF to update results)
+! (Spatially Constant: 1, Spatially Average: 2,  3   4)
+------------------------------------------------------------------------------
+Precipitation p =           0.0
+Atm pressure p_a =          0.0
+Temperature T_z1 =          0.0
+Temperature T_z2 =          0.0
+Wind velocity u_z2 =        0.0
+Umidity rh_z2 =             0.0
+Net Radiation Qn =          0.0
+------------------------------------------------------------------------------
+! RUNOFF GENERATION Parameters Steady Uniform (run PAR_GEN, RG, SF to update results)
+------------------------------------------------------------------------------
+rk_Storage =                0.0
+rk_theta_up (gi) =          0.7
+rk_theta_low (ri) =         0.7
+h =                         2.0
+rl_min =                    30.0
+LAI =                       1.0
+Cc =                        0.003
+rn =                        0.25
+rm =                        0.6
+psi_1 =                     0.45
+rK_1 =                      1.5000000000E-06
+Z_low =                     1.0
+Z_up =                      0.1
+theta_r =                   0.04
+rl_max =                    700.0
+------------------------------------------------------------------------------
+! SURFACE FLOW Parameters Steady Uniform (run PAR_GEN, RG, SF to update results)
+------------------------------------------------------------------------------
+v_sf =                      0.2
+v_gwf =                     0.05
+eQ_sf_outflow =             1.0000000000E-06
+W_R0_sn_c =                 40.0
+P_R0_sn_c =                 40.0
+b1_sn_c =                   0.26
+d1_sn_c =                   0.26
+b2_sn_c =                   0.5
+d2_sn_c =                   0.5
+Q_sf_outlet_i =             4.25
+rkS_sf_c =                  15.0
+------------------------------------------------------------------------------

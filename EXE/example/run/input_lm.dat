@@ -1,0 +1,32 @@
+------------------------------------------------------------------------------
+! HEADER
+------------------------------------------------------------------------------
+Grid spacing along the x-direction =                              50.0
+Grid spacing along the y-direction =                              50.0
+Number of row, DEM size along the y-direction =                       250
+Number of column, DEM size along the x-direction =                       300
+X low left corner coordinate =                                     10000.0
+Y low left corner coordinate =                                     10000.0
+NoData =                                                       -9999.0
+-------------------------------------------------------------------------------
+! LANDMARKS options
+-------------------------------------------------------------------------------
+Type of landscape (Natural drainage basin:0, Flood Plane:1) =                       0
+Lenth threshold (m) =                                              0.0
+Difference in height threshold (m) =                               0.0
+Slope threshold =                                                  0.0
+Area inflow threshold =                                      500000.0
+Horton Stream Order threshold =                                      0
+Ridge network starting at thalweg junctions (NO:0, YES:1) =                       1
+Number of river sections =                                           0
+Main channel choice (area:0, length:1, hso:2) =                       0
+-------------------------------------------------------------------------------
+! Saving options (NO: 0 | SHP only: 1 | BIN only: 2 | BIN and SHP: 3)
+-------------------------------------------------------------------------------
+1. Thalweg points saving =                                           2
+2. Thalweg network saving =                                          3
+3. Endorheic points saving =                                         0
+4. Saddle points saving =                                            0
+5. Saddle spill saving =                                             0
+6. Ridgelines points saving =                                        0
+7. Ridgelines network saving =                                       0

@@ -1,0 +1,33 @@
+! input_sed.dat - parameters of the sediment module (sf_sed), generic demonstration values
+! These are default starting values, NOT calibrated on any site.
+! The sign "equal" is used only in the lines that are read.
+!
+! ---------------- GRAIN CLASSES ----------------
+nc_sed = 3
+! fines (silt/clay) 0.02 mm, sand 0.5 mm, gravel 20 mm
+d_c = 0.00002 0.0005 0.02
+! sediment delivered from the hillslopes (mass fractions)
+f_hill = 0.60 0.30 0.10
+! channel bed composition (mass fractions)
+f_bed = 0.05 0.35 0.60
+!
+! ---------------- PHYSICAL ----------------
+rho_s = 2650
+poros = 0.4
+! erodible bed layer (m)
+hb0 = 0.3
+! bankfull discharge at the outlet (m3/s)
+Q_bf = 50
+! fines erosion: critical shear stress (Pa) and rate constant (kg/m2/s), cohesive bed
+tau_ce = 1.0
+M_ero = 1.0e-4
+!
+! ---------------- MUSLE ----------------
+! uniform values used only for the elements not listed in sed_par_node.csv / sed_par_link.csv
+K_usle = 0.27
+LS_usle = 9.0
+C_usle = 0.10
+P_usle = 1.0
+CFRG_usle = 1.0
+! runoff of MUSLE is Q_hm_sf plus f times Q_hm_gwf
+f_gwf_musle = 1.0

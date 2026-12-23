@@ -1,0 +1,23 @@
+Compiler suggested: Intel Fortran
+
+Windows:
+
+ifort /Qipo -o landmark landmark.f90 pnt_net.f90 load_data.f90 qsort_pt.f90 slopeline.f90 D8_LTD.f90 dpl.f90 mutual_dist.f90 endo_del.f90 saddle_spill.f90 ridge_point.f90 thal_net_ss_area.f90 thal_net_ss_length.f90 dpl_ss.f90 a_endo.f90 av_dam.f90 a_rs.f90 ridge_hier.f90 thal_net_hso_length.f90 vol_ar_hso.f90 shapeout.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 datout.f90 datout_int.f90
+
+ifx /Qipo -o landmark landmark.f90 pnt_net.f90 load_data.f90 qsort_pt.f90 slopeline.f90 D8_LTD.f90 dpl.f90 mutual_dist.f90 endo_del.f90 saddle_spill.f90 ridge_point.f90 thal_net_ss_area.f90 thal_net_ss_length.f90 dpl_ss.f90 a_endo.f90 av_dam.f90 a_rs.f90 ridge_hier.f90 thal_net_hso_length.f90 vol_ar_hso.f90 shapeout.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 datout.f90 datout_int.f90
+
+
+ifx /Qipo -o landmark landmark.f90 pnt_net.f90 load_data.f90 qsort_pt.f90 slopeline.f90 D8_LTD.f90 dpl.f90 mutual_dist.f90 endo_del.f90 saddle_spill.f90 ridge_point.f90 thal_net_ss_area.f90 thal_net_ss_length.f90 dpl_ss.f90 a_endo.f90 av_dam.f90 a_rs.f90 ridge_hier.f90 thal_net_hso_length.f90 vol_ar_hso.f90 shapeout.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 datout.f90 datout_int.f90
+
+
+ifx /free /check all /traceback -o landmark landmark.f90 pnt_net.f90 load_data.f90 qsort_pt.f90 slopeline.f90 D8_LTD.f90 dpl.f90 mutual_dist.f90 endo_del.f90 saddle_spill.f90 ridge_point.f90 thal_net_ss_area.f90 thal_net_ss_length.f90 dpl_ss.f90 a_endo.f90 av_dam.f90 a_rs.f90 ridge_hier.f90 thal_net_hso_length.f90 vol_ar_hso.f90 shapeout.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 datout.f90 datout_int.f90
+
+ifx /Qipo- /Od -o landmark.exe landmark.f90 pnt_net.f90 load_data.f90 qsort_pt.f90 slopeline.f90 D8_LTD.f90 dpl.f90 mutual_dist.f90 endo_del.f90 saddle_spill.f90 ridge_point.f90 thal_net_ss_area.f90 thal_net_ss_length.f90 dpl_ss.f90 a_endo.f90 av_dam.f90 a_rs.f90 ridge_hier.f90 thal_net_hso_length.f90 vol_ar_hso.f90 shapeout.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 datout.f90 datout_int.f90
+
+
+Unix/Linux:
+
+ifort -free -check all -traceback -o landmark landmark.f90 pnt_net.f90 load_data.f90 qsort_pt.f90 slopeline.f90 D8_LTD.f90 dpl.f90 mutual_dist.f90 endo_del.f90 saddle_spill.f90 ridge_point.f90 thal_net_ss_area.f90 thal_net_ss_length.f90 dpl_ss.f90 a_endo.f90 av_dam.f90 a_rs.f90 ridge_hier.f90 thal_net_hso_length.f90 vol_ar_hso.f90 shapeout.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 datout.f90 datout_int.f90
+
+
+ifort -ipo landmark.f90 pnt_net.f90 load_data.f90 qsort_pt.f90 slopeline.f90 D8_LTD.f90 dpl.f90 mutual_dist.f90 endo_del.f90 saddle_spill.f90 ridge_point.f90 thal_net_ss_area.f90 thal_net_ss_length.f90 dpl_ss.f90 a_endo.f90 av_dam.f90 a_rs.f90 ridge_hier.f90 thal_net_hso_length.f90 vol_ar_hso.f90 shapeout.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 datout.f90 datout_int.f90 -o landmark

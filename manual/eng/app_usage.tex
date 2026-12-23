@@ -1,0 +1,165 @@
+\chapter{Building from source and the graphical application}
+\label{app:uso}
+
+This appendix explains, step by step, how to obtain the executables from the sources and how to use the
+graphical application that drives them. The commands of \cref{sec:compfortran} were executed with
+\code{ifx} on Windows and produce the ten programs of the chain; compilation on Linux and the Linux build
+of the application have not been tested (\cref{sec:linux}).
+
+\section{Building the Fortran programs}\label{sec:compfortran}
+\subsection{Requirements and environment}
+The Intel oneAPI Fortran compiler (\code{ifx}) and the Microsoft Visual Studio linker tools (the
+\emph{Build Tools} edition is sufficient) are required. Work in a terminal where both environments are
+active, for instance the \emph{Intel oneAPI command prompt for Intel 64}, or in any terminal after running:
+\begin{lstlisting}[style=shell]
+call "C:\Program Files\Microsoft Visual Studio\<version>\<edition>\VC\Auxiliary\Build\vcvars64.bat"
+call "C:\Program Files (x86)\Intel\oneAPI\compiler\latest\env\vars.bat"
+\end{lstlisting}
+(paths depend on the installed version). The banner that \code{ifx} writes to the error stream is harmless.
+
+\subsection{Rules}
+\begin{itemize}
+  \item The \textbf{order} of the files on the command line matters: modules must precede the files that
+        use them (\code{sgwf_mod.f90}, then \code{sed_mod.f90} for \prog{sf\_sed}; for \prog{LANDMARK} and
+        \prog{GU} the service modules listed first).
+  \item Each group is compiled \textbf{in the folder of its own sources}: \code{sgwf-v3} for the hydrological
+        chain and the estimation programs, \code{gu-v9} for \prog{GU}, \code{landmark/v3.5} for \prog{LANDMARK}.
+  \item With \code{/O2} (hence \code{/Qipo}) \code{ifx} raises an internal error on \code{dpl_ss.f90}:
+        \prog{LANDMARK} is built with \code{/Qipo- /Od}.
+  \item For debugging use \code{/debug:full /traceback} instead of \code{/Qipo}; \code{/check:all} stops in
+        \code{dpl_ss.f90} (line 147, a pre-existing out-of-bounds access, Appendix~\ref{app:note}).
+\end{itemize}
+
+\subsection{Commands}
+\begin{lstlisting}[style=shell]
+:: --- folder sgwf-v3 ---
+ifx /Qipo sgwf_mod.f90 meteo_gen.f90 load_input.f90 load_gmu.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mp_dtm.f90 save_met.f90 -o meteo_gen
+ifx /Qipo sgwf_mod.f90 par_gen.f90 load_input.f90 load_gmu.f90 hmu_nd_mean.f90 hmu_lk_mean.f90 load_mp_dtm.f90 save_par.f90 -o par_gen
+ifx /Qipo sgwf_mod.f90 rg.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 ep.f90 ist.f90 st.f90 save_runoff.f90 -o rg
+ifx /Qipo sgwf_mod.f90 sf.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 save_flow.f90 save_iuh.f90 -o sf
+ifx /Qipo sgwf_mod.f90 sed_mod.f90 sf_sed.f90 load_input.f90 load_gmu.f90 load_met.f90 load_par.f90 load_runoff.f90 qsort.f90 iuh.f90 mc_sf.f90 save_flow.f90 save_iuh.f90 -o sf_sed
+ifx theta_gen.f90 -o theta_gen
+ifx rk1_gen.f90  -o rk1_gen
+ifx geom_gen.f90 -o geom_gen
+
+:: --- folder gu-v9 ---
+ifx /Qipo kinds.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 tools.f90 load.f90 struct.f90 dac.f90 save_gu.f90 datout_int.f90 gu.f90 -o gu.exe
+
+:: --- folder landmark/v3.5 ---
+ifx /Qipo- /Od -o landmark.exe pnt_net.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 lm_ext.f90 landmark.f90 load_data.f90 qsort_pt.f90 slopeline.f90 D8_LTD.f90 dpl.f90 mutual_dist.f90 endo_del.f90 saddle_spill.f90 ridge_point.f90 thal_net_ss_area.f90 thal_net_ss_length.f90 dpl_ss.f90 a_endo.f90 av_dam.f90 a_rs.f90 ridge_hier.f90 thal_net_hso_length.f90 vol_ar_hso.f90 dam_siting.f90 hand_map.f90 shapeout.f90 datout.f90 datout_int.f90
+\end{lstlisting}
+The \code{comp_*.txt} files in the source folders list the same lines and the debug variants.
+\prog{rk1\_gen}, \prog{geom\_gen} and \prog{theta\_gen} download data with the \code{curl} program, which
+ships with Windows 10/11 (on Linux it must be installed).
+
+\subsection{Running from a terminal}\label{sec:eseguiterminale}
+Create a working folder (``run folder'') with the input files and launch each program \textbf{from that
+folder}, even if the executable lives elsewhere:
+\begin{lstlisting}[style=shell]
+cd C:\work\basin\run
+C:\path\bin\landmark.exe       :: with input_lm.dat and dtm.dat
+C:\path\bin\gu.exe             :: with input_dhm.dat and the LANDMARK outputs
+C:\path\bin\meteo_gen.exe
+C:\path\bin\par_gen.exe
+C:\path\bin\rg.exe
+C:\path\bin\sf.exe             :: or sf_sed.exe, with input_sed.dat
+\end{lstlisting}
+The estimation programs (\prog{rk1\_gen}, \prog{geom\_gen}, \prog{theta\_gen}) run before \prog{par\_gen};
+each updates only a few values of \code{constant_mph.dat} and keeps the previous version in
+\code{constant_mph_prev.dat}. With \code{Aggiorna constant_mph.dat = 0} in its input file a program computes
+without writing. The table of what to rerun is in Appendix~\ref{app:input}.
+
+\section{The graphical application}\label{sec:gui}
+The application (folder \code{EXE}) drives the same executables: it writes and reads the files of the run
+folder, launches the programs in the right order, avoids rerunning what is up to date and shows the results
+on a map and in charts. It modifies neither the Fortran sources nor any input file without a backup copy
+(\code{.bak}). Interface and code are written in Python with Qt (PySide6).
+
+\subsection{Ready-made package (Windows)}
+Copy the folder \code{EXE\textbackslash dist\textbackslash CATCHments} wherever you prefer and start
+\code{CATCHments.exe}; neither Python nor other programs are needed, but the estimators that download data
+require an internet connection. The command \code{CATCHments.exe --selftest} checks the package (executables
+present, a demonstration project can be read, a GeoTIFF can be read) and writes the outcome to
+\code{\%TEMP\%\textbackslash catchments_selftest.txt}.
+
+\subsection{Running from source}
+\begin{lstlisting}[style=shell]
+cd EXE
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python CATCHments.py                 :: starts the application
+python -m pytest tests               :: optional automatic test (QT_QPA_PLATFORM=offscreen)
+\end{lstlisting}
+The Fortran executables are searched in \code{EXE\textbackslash bin\textbackslash win64} (or
+\code{bin/linux64}); another folder can be given with the environment variable \code{CATCHMENTS\_BIN}.
+After recompiling the Fortran programs the executables must be copied again into that folder.
+
+\subsection{Building the application executable}
+\begin{lstlisting}[style=shell]
+cd EXE
+build_windows.bat C:\path\python.exe
+:: result: EXE\dist\CATCHments\CATCHments.exe  (self-contained folder, about 500 MB)
+\end{lstlisting}
+The script prepares a reduced demonstration project and the manuals, then runs PyInstaller with
+\code{CATCHments.spec} (which bundles the Fortran executables, the \code{rasterio} data and the logo). For a
+build with a debug console set \code{CATCHMENTS\_CONSOLE=1} before the command. If the application is running,
+Windows locks its files and the rebuild fails: close it first.
+
+\subsection{Linux}\label{sec:linux}
+The script \code{build\_linux.sh} and the \code{ifx -O0}/\code{gfortran} lines of the \code{comp\_*.txt}
+files are ready, but \textbf{have not been tested}. Two points remain open: the Fortran sources build the
+paths of the meteorological data with a backslash (\code{meteo\textbackslash\ldots}), which must be adapted
+on Linux in \prog{meteo\_gen} and in the data reader; and the executables must be built into
+\code{bin/linux64}. After the adaptation use \code{./build\_linux.sh}.
+
+\section{Using the application}\label{sec:usogui}
+At startup a screen offers three buttons: \emph{New project}, \emph{Open project}, \emph{Demonstration
+project} (a copy of an already computed basin, useful to try the functions), and the list of recent
+projects. A project is a folder with \code{input/}, \code{run/} (working files and program outputs) and
+\code{results/} (saved scenarios); the default location is \code{EXE/projects}.
+
+The sidebar shows the path in four steps with the state of each (\emph{to do}, \emph{to update},
+\emph{running}, \emph{done}). Hydrology and sediment are two distinct computations: hydrology can be run
+on its own.
+
+\paragraph{1. Data.} Terrain: import the DTM (GeoTIFF or ASCII); the application generates \code{dtm.dat},
+\code{input_lm.dat} and the header of \code{input_dhm.dat}. Outlet: click on the map at the basin outlet
+(snapped to the network). Meteorology: import a CSV (with column choice, preview and conversion to the
+\prog{meteo\_gen} format) or point to a folder with series already in the model format. The automatic
+estimation of $r_{K_1}$, of the channel geometry and of the initial moisture can be enabled: these use
+internet services and start only after explicit consent (see the licences in the \emph{About} window).
+
+\paragraph{2. Hydrology.} A help sentence, the main parameters with name and unit (all others under
+\emph{Show all parameters}) and the button \emph{Compute hydrology}. The sequence \prog{meteo\_gen},
+[optional estimates], \prog{par\_gen}, \prog{rg}, \prog{sf} is run, skipping steps that are up to date. A
+progress bar reports ``step $i$ of $n$''; \emph{Show details} opens the log, also saved in
+\code{run/catchments_run.log}. If a step fails the sequence stops and the message says what is missing and
+how to fix it.
+
+\paragraph{3. Sediment.} Main sediment parameters (initial bed thickness, grain-size classes, MUSLE
+factors, \ldots) and the button \emph{Compute sediment}. If hydrology is not up to date the application asks
+a single confirmation and reruns it. The factors $K, LS, C$ per element are computed by a built-in module
+(from SoilGrids and land cover, with consent to download the data) or taken from \code{input_sed.dat}. The
+initial bed thickness $h_{b0}$ largely determines the eroded sediment (Chapter~\ref{ch:sed}): treat it as an
+assumption to be calibrated.
+
+\paragraph{4. Results.} Four cards summarise peak discharge, flood volume, sediment produced and sediment
+exported. The map colours the network by peak discharge, sediment produced or transported, erosion,
+deposition, net bed change (t) or discharge in time, with a time bar and animation. Clicking a reach or a
+node shows its hydrograph and the sediment graph by class, the cumulative export, the budget, the
+main-stem profile and sortable tables. Under \emph{More}: PNG and CSV export, saving the run as a scenario
+and comparing two scenarios.
+
+\paragraph{Advanced.} Contains the forms of all input files (with units, limits, defaults, help and a
+\code{.bak} copy at each save, a table for undescribed parameters, a file preview), the tree of technical
+steps with their state, the \prog{LANDMARK} tools (dam sites and HAND/storage zones), the estimates of
+$r_{K_1}$, geometry and moisture that can be launched separately, the map layers and maintenance.
+
+\subsection{Troubleshooting}
+\begin{description}
+  \item[``file \code{meteo/\ldots} missing''] the run folder does not contain the meteorological series: import them in step 1.
+  \item[A step is ``to update''] an input is newer than the output; the step button reruns it.
+  \item[Online estimates do not start] no internet connection or no consent; the program stops without modifying \code{constant_mph.dat}.
+  \item[Unexpected results after a code fix] the executables in \code{bin/} are copies: copy the recompiled ones again.
+\end{description}

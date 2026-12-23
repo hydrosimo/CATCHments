@@ -1,0 +1,77 @@
+% ============================================================================
+%  CATCHments - Reference manual (English edition)
+%  Build:  compila.bat eng          (or: pdflatex + bibtex + pdflatex + pdflatex)
+% ============================================================================
+\documentclass[11pt,a4paper,openany]{book}
+\usepackage[english]{babel}
+\input{../common/preamble.tex}
+\graphicspath{{../common/fig/}}
+
+\hypersetup{pdftitle={CATCHments -- Reference manual},
+            pdfauthor={CATCHments}}
+
+\begin{document}
+
+\frontmatter
+\begin{titlepage}
+  \centering
+  \vspace*{1.5cm}
+  \includegraphics[width=0.62\textwidth]{catchments-logo.png}\\[0.5cm]
+  {\small\sffamily\color{gray}\textls[250]{FLOODS AND SEDIMENT TRANSPORT AT CATCHMENT SCALE}}\\[3.2cm]
+  {\color{cmblue}\rule{0.8\textwidth}{1.2pt}}\\[0.9cm]
+  {\sffamily\fontsize{26}{32}\selectfont\bfseries Reference Manual}\\[0.5cm]
+  {\sffamily\Large Distributed hydrological model,\\[0.2cm] geomorphic terrain analysis\\[0.2cm] and flood-event sediment transport}\\[0.9cm]
+  {\color{cmblue}\rule{0.8\textwidth}{1.2pt}}\\[2.2cm]
+  {\sffamily\normalsize\color{gray}
+   Terrain analysis (LANDMARK) $\;\cdot\;$ Geomorphic units (GU) $\;\cdot\;$ Runoff generation (RG)\\[0.15cm]
+   Flow routing (SF, Muskingum--Cunge) $\;\cdot\;$ Sediment transport (SF\_SED)\\[0.15cm]
+   Parameter estimation}\\
+  \vfill
+  {\sffamily\large Code version described: March 2026}
+\end{titlepage}
+
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+This manual describes the \textbf{CATCHments} model as it is currently implemented. It replaces the first
+version (then called DHM), which covered only the hydrological part and the geomorphic terrain analysis,
+and extends the treatment to the whole computational chain: terrain analysis, construction of the geomorphic
+units, forcings and parameters, runoff generation, routing through the network, flood-event sediment
+transport and the programs for the automatic estimation of parameters from Earth-observation data.
+
+The text follows the order of the algorithm. Every equation reported is the one actually programmed in the
+source code; where a term derives from the literature the reference is given, and where a choice is a
+simplification of the model it is declared as such. The notes labelled \emph{Implementation note} point out
+where the code departs from a naïve reading of the theory or where the behaviour depends on a numerical
+convention.
+
+\vspace{0.5em}
+\textbf{Conventions.} Quantities are in SI units unless otherwise stated. File, routine and variable names
+of the code are typeset in \code{typewriter} font. The subscript $k$ denotes the time step, $\Delta t$ the
+time step of the input data and $\Delta t_{\mathrm{sf}}=\Delta t/n_{\mathrm{sf}}$ the routing time step.
+
+\tableofcontents
+
+\mainmatter
+\input{ch01_introduction}
+\input{ch02_architecture}
+\input{ch03_landmark}
+\input{ch04_gu}
+\input{ch05_forcing}
+\input{ch06_rg}
+\input{ch07_sf}
+\input{ch08_sediment}
+\input{ch09_parameter_estimation}
+\input{ch10_postprocessing}
+\input{ch11_limitations}
+
+\appendix
+\input{app_input}
+\input{app_usage}
+\input{app_symbols}
+\input{app_notes}
+
+\backmatter
+\bibliographystyle{plainnat}
+\bibliography{../common/references}
+
+\end{document}

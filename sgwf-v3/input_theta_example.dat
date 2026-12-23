@@ -1,0 +1,12 @@
+------------------------------------------------------------------------------
+! THETA_GEN: umidita' iniziale del suolo da ERA5-Land
+! (copiare questo file nella cartella di run con il nome input_theta.dat)
+! (run THETA_GEN, che aggiorna rk_theta_up e rk_theta_low in constant_mph.dat, poi PAR_GEN, RG, SF)
+------------------------------------------------------------------------------
+Data inizio evento (aaaa-mm-gg) =              2026-03-31
+Ora inizio evento UTC (0-23) =                 0
+Fuso UTM =                                     33
+Emisfero (N o S) =                             N
+Passo punti di campionamento (km) =            5
+Aggiorna constant_mph.dat (1 si, 0 no) =       1
+------------------------------------------------------------------------------

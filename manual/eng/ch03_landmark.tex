@@ -1,0 +1,151 @@
+\chapter{Terrain analysis: LANDMARK}
+\label{ch:landmark}
+
+\prog{LANDMARK} extracts from the DTM the drainage network (thalwegs) and the ridge network, the connection
+between endorheic and exorheic basins, and the hierarchies of the two networks. It is run once per catchment.
+The DTM is not modified: depressions are not filled, but the spill saddles through which each of them discharges
+downstream are identified, so that the network is continuous and topologically correct even in the presence of
+real or spurious depressions \citep{moretti2023}.
+
+\section{Input data}
+The program reads \code{input_lm.dat} (grid spacing $\Delta x=\Delta y$, dimensions $N\times M$, lower-left corner,
+\code{NoData}, landscape type, selection thresholds on length, height, slope, drained area $A_{\mathrm{th}}$ and
+Horton order, saving options: none, shapefile, binary, both) and \code{dtm.dat} (ASCII matrix of elevations
+$Z_{ij}$). A cell is valid if $Z>\mathrm{NoData}$; valid cells are sorted by increasing elevation
+(\code{qsort_pt}) and subsequent algorithms scan this ordering. The thresholds act only on the selection of the
+output elements and on the ridge hierarchy; flow directions are determined for \emph{all} cells.
+
+\section{D8-LTD drainage directions}
+\label{sec:d8ltd}
+The classical D8 method, which selects the steepest neighbour, introduces a strong directional bias.
+\prog{LANDMARK} adopts the D8-LTD (\emph{least transversal deviation}) method of \citet{orlandini2003}, whose
+analytical basis is given in \citet{orlandini2014}, which shows convergence to the lines of steepest descent as
+the grid spacing decreases (comparison with \citealt{orlandini2009}).
+
+\paragraph{Facets.} Around the central cell (elevation $e_0$), eight triangular facets are considered, each
+bounded by a cardinal neighbour ($e_1$) and the adjacent diagonal neighbour ($e_2$). With $\Delta=\Delta x$,
+\begin{equation}
+s_1=\frac{e_0-e_1}{\Delta},\quad s_2=\frac{e_1-e_2}{\Delta},\quad
+r=\arctan\frac{s_2}{s_1},\quad s_p=\sqrt{s_1^2+s_2^2},\quad s_d=\frac{e_0-e_2}{\sqrt2\,\Delta},
+\label{eq:facet}
+\end{equation}
+where $r$ is the angle of the facet's steepest-descent direction with respect to the cardinal direction. If
+$0\le r\le\pi/4$ and $s_1\ge0$, the steepest-descent line lies inside the facet and $s_{\max}=s_p$; otherwise
+$s_{\max}=s_1$ ($r=0$) if $s_1>s_d$, and $s_{\max}=s_d$ ($r=\pi/4$) otherwise. The facet with the largest
+$s_{\max}$ is selected.
+
+\paragraph{Direction selection.} On the selected facet the cardinal direction (length $\Delta$) and the diagonal
+one ($\sqrt2\Delta$) are admissible, with transversal deviations from the continuous steepest-descent line
+\begin{equation}
+\delta_1=\Delta\sin r,\qquad \delta_2=\sqrt2\,\Delta\sin\!\left(\frac{\pi}{4}-r\right),
+\label{eq:dev}
+\end{equation}
+of opposite sign. The deviation is \emph{accumulated along the upstream path}: with $\Sigma_{\mathrm{in}}$ the
+value entering the cell, the alternatives have $\Sigma_k=\Sigma_{\mathrm{in}}+\delta_k$ and the one with minimum
+$|\Sigma_k|$ is chosen (in case of a tie, the cardinal one, if the neighbour is lower than the cell). The selected
+value is propagated downstream and, at a confluence, inherited from the tributary with the longest upstream
+path. The local directional error is thus compensated by subsequent choices and the mean path follows the
+steepest-descent line without flow dispersion: each cell has a single downslope cell.
+
+\paragraph{Outlet points.} A cell with no admissible direction (local minimum) or bordering the domain boundary or
+\code{NoData} cells is an \emph{outlet point}: the outlet of an \emph{endorheic basin} if interior to the DTM,
+\emph{exorheic} if on the boundary.
+
+\section{Drainage network, drained area and path length}
+Cells are visited by decreasing elevation; each inherits the channel identifier from the tributary with the
+maximum upstream path (\code{upl}), and a channel head opens a new channel. The \textbf{drained area}
+$A_{\mathrm{in}}$ (number of upstream cells, $A_{\mathrm{in}}^{\mathrm{down}}\mathrel{+}=A_{\mathrm{in}}^{\mathrm{up}}+1$;
+area in $\mathrm{m}^2$: $(A_{\mathrm{in}}+1)\Delta x\Delta y$), the upstream path length $\mathrm{upl}$ and the
+downslope path length
+\begin{equation}
+\mathrm{dpl}(c)=\mathrm{dpl}(c')+\Delta\sqrt{(\Delta i)^2+(\Delta j)^2},
+\label{eq:dpl}
+\end{equation}
+are computed, with $c'$ the downslope cell and $\mathrm{dpl}=0$ at the outlet point.
+The \emph{thalweg network} consists of the channels with drained area larger than $A_{\mathrm{th}}$. At each
+confluence the continuation of the main channel follows the criterion \code{al}: maximum drained area (0),
+maximum length (1) or Horton order (2), obtained from the Strahler order by assigning the continuation to the
+longer branch between two of equal order \citep[cf.][]{moretti2023}.
+
+\section{Ridges, mutual distance and endorheic basins}
+\subsection{Ridge points}
+Ridge points separate cells draining towards different outlets. They are searched on the double-resolution grid
+(cells at $(2i-1,2j-1)$) between two vertically or horizontally opposite cells and at the centre of four cells for
+the diagonals, at positions not crossed by a flow path (\cref{eq:dpl}). Their elevation is
+\begin{equation}
+Z_{\mathrm{rd}}=\max\{Z_1,Z_2\}\quad\text{(or the maximum of the four cells)}.
+\end{equation}
+
+\subsection{Mutual distance}
+The \emph{mutual distance} between two cells $c_1,c_2$ on the two sides of a ridge point measures the path to
+their rejoining:
+\begin{equation}
+\mathrm{md}=\begin{cases}
+|\mathrm{upl}_1-\mathrm{upl}_2| & \text{same channel},\\[2pt]
+\mathrm{dpl}_1+\mathrm{dpl}_2-2\min\{\mathrm{dpl}(j_1),\mathrm{dpl}(j_2)\} & \text{different channels with a common confluence},\\[2pt]
+10^{11} & \text{different basins (no common confluence)},
+\end{cases}
+\label{eq:md}
+\end{equation}
+with $j_1,j_2$ the end points of the channels immediately before the common confluence. The value $10^{11}$
+identifies a ridge separating two independent terminal basins.
+
+\subsection{Endorheic basins and spill saddles}
+Ridges with $\mathrm{md}=10^{11}$ are candidate saddles; for each pair of adjacent basins the one with minimum
+$Z_{\mathrm{rd}}$ is retained, which is the spill elevation. The \code{saddle_spill} algorithm sorts the saddles by
+increasing elevation: when a saddle connects an endorheic basin to a basin with an outlet, the former is declared
+to spill through it, the path from its minimum to the saddle is reversed and connected to the point downstream of
+the saddle (\emph{single-channel} flow pointer \code{fldir_ss}), and the procedure continues recursively for the
+depressions reachable through saddles of not higher elevation. The result is a continuous network up to the
+exorheic outlet without modifying elevations, with drained areas and lengths (\code{dpl_ss}) recomputed. For each
+depression, the area (cells below the saddle elevation reachable upstream along \code{fldir_ss}) and the volume
+\begin{equation}
+V_{\mathrm{dep}}=\sum_c\max(0,Z_{\mathrm{saddle}}-Z_c)\,\Delta x\,\Delta y
+\label{eq:vdep}
+\end{equation}
+are computed.
+
+\section{Ridge network and hierarchy}
+Ridge points are connected to cardinal and diagonal neighbours (the latter only if not interrupted by a channel),
+connections between neighbouring saddles are simplified, and each saddle with two neighbours is split into two
+coincident points. Ridges are traced from points with a single neighbour, moving up by elevation; the length is
+$\sum\tfrac12\Delta\sqrt{(\Delta i)^2+(\Delta j)^2}$ (half-cell step owing to the double resolution) and the mean
+slope $(Z_{\mathrm{end}}-Z_{\mathrm{start}})/L$. At points with several tributary ridges the main one is chosen
+according to \code{bas_flp}: natural basin (0), larger drained area at the first point; alluvial plain (1), the
+longest when mean slopes are equal within a threshold, otherwise the one with lower mean slope. The code also
+implements criteria \code{bas_flp}=2 and 3 (mean elevation and maximum local slope), not documented in the inputs.
+
+\section{Terrain post-processing modules}
+Two optional modules, activated by the presence of \code{hand.dat} and \code{dam_siting.dat}, exploit the resulting
+network and do not affect the outputs of the hydrological chain.
+
+\subsection{HAND, depressions and accumulation zones}
+For each cell \code{fldir_ss} is followed to the first cell of the network defined by the drained-area threshold
+$A_{\mathrm{ch}}$ (with memoization, linear cost). The \emph{height above the nearest drainage} (HAND,
+\citealt{nobre2011}) and the distance along the flow path are
+\begin{equation}
+\mathrm{HAND}=Z-Z_{\mathrm{ref}},\qquad d=\max\{0,\mathrm{dpl}-\mathrm{dpl}_{\mathrm{ref}}\},
+\end{equation}
+with negative values in depressions. \emph{Candidate accumulation zones} are connected sets (8 neighbours) of
+cells outside the network with $\mathrm{HAND}\le h_{\mathrm{st}}$, $d\le d_{\max}$, local slope (centred
+differences) $\le s_{\max}$ and area $\ge A_{\min}$; the storable volume is $\sum\max(0,h_{\mathrm{st}}-\mathrm{HAND})\Delta x\Delta y$.
+
+\subsection{Dam cross-sections and height--area--volume curves}
+Candidate cross-sections are cells with drained area $\ge A_{\min}$, at spacing $S$ along the flow path. For each,
+the valley direction is estimated over a stretch of the stream, the dam axis is orthogonal to it (trying a few
+rotations) and for each height $H$ above the thalweg the abutments are searched (first points of the axis with
+elevation $\ge Z_0+H$); the cross-section closes if the crest length is $\le L_{\max}$. The volume of the
+trapezoidal embankment is $V_{\mathrm{dam}}=\sum A(h)\,\mathrm{d}s$, with
+$A(h)=b\,h+\tfrac12(m_{\mathrm{m}}+m_{\mathrm{v}})h^2$ and $h=\max(0,Z_c-z)$. The reservoir is obtained from an
+upstream traversal of the drainage tree from the axis cells, propagating the maximum path elevation; a single
+traversal yields area and volume for all heights. Lateral overtopping towards other basins excludes the
+cross-section; re-entry within a fixed distance downstream (abutment bypass) is only flagged. Cross-sections are
+ranked by $V_{\mathrm{reservoir}}/V_{\mathrm{dam}}$.
+
+\section{Outputs, performance and limitations}
+Outputs are binary files (\code{thalweg_pnt.bin}, \code{thalweg_net.bin}) and shapefiles (points and network of
+thalwegs and ridges, Horton orders). Memory requirements are about $2.7\,\mathrm{kB}$ per cell
+($1.2\times10^{7}$ cells: $\sim32\,\mathrm{GB}$, $3$ minutes on a laptop; $4.8\times10^{7}$ cells:
+$\sim128\,\mathrm{GB}$, $10$ minutes). Limitations: the grid must be square ($\Delta x=\Delta y$); DTM artefacts
+(bridges, embankments) are not removed and must be treated beforehand; some internal buffers have fixed size
+(\cref{app:note}).

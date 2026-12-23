@@ -1,0 +1,28 @@
+# Compiled artefacts
+*.exe
+*.obj
+*.mod
+*.o
+*.pdb
+*.ilk
+# Model binary outputs
+*.bin
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# Packaging output
+build/
+dist/
+build_assets/
+# LaTeX intermediates
+*.aux
+*.log
+*.toc
+*.out
+*.bbl
+*.blg
+
+# Demo project results are part of the repository
+!EXE/example/**/*.bin

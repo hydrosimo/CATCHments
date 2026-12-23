@@ -1,0 +1,23 @@
+CONDUCIBILITA' IDRAULICA A SATURAZIONE (rk1_gen)
+
+rk1_gen e' un programma nuovo e indipendente: non usa e non modifica nessun altro file sorgente.
+Il resto della catena (meteo_gen, par_gen, rg, sf, sf_sed) e' invariato.
+
+Windows:
+
+ifx rk1_gen.f90 -o rk1_gen
+
+Uso, nella cartella di run (serve la connessione internet; curl e' gia' in Windows 10/11):
+  1. copiare input_rk1_example.dat come input_rk1.dat (fuso UTM del bacino)
+  2. lanciare rk1_gen (una volta per bacino: il risultato non dipende dall'evento)
+  3. par_gen, rg, sf (o sf_sed) come sempre
+
+rk1_gen aggiorna da solo rK_1 in constant_mph.dat (solo quel valore; il file precedente resta in
+constant_mph_prev.dat). Con "Aggiorna constant_mph.dat = 0" calcola soltanto.
+Se un download non riesce il programma si ferma con un messaggio e constant_mph.dat non viene toccato.
+
+Nella cartella di run servono gu.asc e constant_mph.dat.
+File scritti: rk1_gen_download\ (18 mappe SoilGrids), rk1_ini.dat (risultato), constant_mph_prev.dat.
+
+Metodo: sabbia, argilla e carbonio organico di SoilGrids 2.0 (250 m, 6 strati) -> conducibilita' con
+Saxton e Rawls (2006) -> media armonica sugli strati fino a Z_up+Z_low -> media geometrica sul bacino.

@@ -1,0 +1,107 @@
+\chapter{Automatic parameter estimation from Earth observation data}
+\label{ch:stima}
+
+Three stand-alone Fortran programs, inserted in the processing chain without modifying the other programs, estimate
+some of the parameters of \cref{tab:parametri} from public data, downloaded with \code{curl} without access keys, and
+from the DTM. Each reads a small input file (event date, UTM zone, options), writes a report and, by default, updates in
+\code{constant_mph.dat} \emph{only} the values it computes, saving the previous file as \code{constant_mph_prev.dat}. If
+a download fails the program stops without modifying \code{constant_mph.dat}. Every value is a starting point to be
+checked against measurements.
+
+\section{Initial soil moisture: \prog{theta\_gen}}
+\label{sec:theta}
+\paragraph{Data.} Volumetric water content $\theta$ from the ERA5-Land reanalysis \citep{munoz2021,hersbach2020}, at about
+\SI{9}{\kilo\meter} and hourly resolution, in the four layers $0$--$7$, $7$--$28$, $28$--$100$ and
+$100$--$255\,\mathrm{cm}$, downloaded for the event start date and time through the \emph{Open-Meteo} service, which
+redistributes ERA5-Land without registration \citep{openmeteo}.\footnote{Free use is restricted to non-commercial
+applications; for professional use it is preferable to access the Copernicus \emph{Climate Data Store} with a personal
+key.}
+
+\paragraph{Method.} Sampling points (regular grid of declared spacing, $5\,\mathrm{km}$ in the example, up to $100$
+points) are selected within the basin cells (\code{gu.asc}) and converted to latitude and longitude with the declared UTM
+zone. For each point the water content of the model upper layer $[0,Z_{up}]$ and lower layer $[Z_{up},Z_{up}+Z_{low}]$ is
+the ERA5-Land average weighted by layer overlap, then averaged over the basin. The initial saturation degree is
+\begin{equation}
+ \rho=\mathrm{clip}_{[0,1]}\!\left(\frac{\theta-\theta_r}{\theta_s-\theta_r}\right),
+\end{equation}
+with $\theta_r$, $\theta_s$ from \code{constant_mph.dat}; $\rho_{up}$ and $\rho_{low}$ replace \code{rk_theta_up} and
+\code{rk_theta_low}. The program must be rerun for each event.
+
+\paragraph{Limitations.} The \SI{9}{\kilo\meter} resolution is coarser than the basin; $\theta$ depends on the ERA5-Land
+soil model and not on the model values $\theta_r,\theta_s$; the basin average does not preserve the correlation between
+moisture and soil properties.
+
+\section{Saturated hydraulic conductivity: \prog{rk1\_gen}}
+\label{sec:rk1}
+\paragraph{Data.} Texture and organic carbon from SoilGrids 2.0 \citep{poggio2021}, at \SI{250}{\meter}, in six layers
+($0$--$5$, $5$--$15$, $15$--$30$, $30$--$60$, $60$--$100$, $100$--$200$ cm), downloaded from the ISRIC WCS service
+(CC-BY 4.0 licence).
+
+\paragraph{Method.} For each SoilGrids cell in the basin and each layer, $K_s$ is computed with the pedotransfer
+function of \citet{saxton2006} (equations 1--5, 15 and 16) from sand $S$ and clay $C$ (weight fractions) and organic
+matter $OM=1.724\,OC$ (\%, capped at $8\%$, the validity range):
+\begin{align}
+ t_1&=-0.024S+0.487C+0.006OM+0.005\,S\,OM-0.013\,C\,OM+0.068\,SC+0.031,\notag\\
+ t_2&=-0.251S+0.195C+0.011OM+0.006\,S\,OM-0.027\,C\,OM+0.452\,SC+0.299,\notag\\
+ t_3&=\phantom{-}0.278S+0.034C+0.022OM-0.018\,S\,OM-0.027\,C\,OM-0.584\,SC+0.078,\notag\\
+ \theta_{1500}&=t_1+(0.14\,t_1-0.02),\qquad
+ \theta_{33}=t_2+(1.283\,t_2^2-0.374\,t_2-0.015),\notag\\
+ \theta_{(S-33)}&=t_3+(0.636\,t_3-0.107),\qquad
+ \theta_{s}=\theta_{33}+\theta_{(S-33)}-0.097S+0.043,\notag\\
+ \lambda&=\frac{\ln\theta_{33}-\ln\theta_{1500}}{\ln1500-\ln33},\qquad
+ K_s=1930\,(\theta_s-\theta_{33})^{\,3-\lambda}\ \ [\mathrm{mm\,h^{-1}}],
+\end{align}
+with $t_1,t_2,t_3$ intermediate polynomials. Layers are in series: the model $K_s$ is the \emph{harmonic} mean over the
+thickness $[0,Z_{up}+Z_{low}]$ weighted by layer thickness; in space it is the \emph{geometric} mean over the basin cells
+(log-normal distribution). The result replaces \code{rK_1}; the summary also reports the mean texture, $\theta_s$ and
+$\theta_{33}$.
+
+\paragraph{Limitations.} $K_s$ is a pedotransfer estimate and may differ by an order of magnitude from field-measured
+values; it does not represent macropores, surface crusts or fracturing; the source is ISRIC, not a Copernicus product.
+
+\section{Channel geometry and roughness: \prog{geom\_gen}}
+\label{sec:geom}
+\paragraph{Data.} A high-resolution DTM (uncompressed GeoTIFF, e.g.\ $1\,\mathrm{m}$ LiDAR) in the same coordinate
+system as the grid and, for roughness, the $10\,\mathrm{m}$ \emph{Sentinel-2 Land Use/Land Cover} map (Impact
+Observatory, Microsoft and Esri; deep learning on Sentinel-2 imagery, CC BY 4.0 licence; \citealt{karra2021}), downloaded
+from the ArcGIS ImageServer.
+
+\paragraph{Cross sections.} Along each link with drained area $\ge A_{\min}$, cross sections orthogonal to the channel
+are cut in the DTM with spacing $\Delta s$ and half-width $w$. In each section the thalweg is identified (minimum within
+half the half-width) and the water level is raised in increments $\Delta h=0.05\,\mathrm{m}$ up to $20\,\mathrm{m}$ or
+the section edge. At each level, with bilinear DTM interpolation, the free-surface width $W$, wetted area $A$ and wetted
+perimeter $P$ of the zone connected to the thalweg are measured, and the discharge is computed with the Strickler law of
+\prog{sf},
+\begin{equation}
+ Q=k_S\,A\,(A/P)^{2/3}\,\sin(\arctan\sigma)^{1/2},
+\end{equation}
+with the same $k_S$ and slope $\sigma$ as the link.
+
+\paragraph{Fitting.} For section $j$, with drained area $A_j$ and $R_{A,j}$ from \eqref{eq:RA}, the reference discharge
+is $Q_{ref,j}=Q_{ref}\,A_j/A_b$ ($Q_{ref}$ input, at the outlet). Over $[0.05,1]\,Q_{ref,j}$ the laws \eqref{eq:WP} are
+fitted, with $b_1,b_2,d_1,d_2$ from \code{constant_mph.dat} held fixed, by least squares on the logarithms, giving
+$W_0^{(j)}=W^{fit}_j/R_{A,j}^{\,b_2-b_1}$ and $P_0^{(j)}=P^{fit}_j/R_{A,j}^{\,d_2-d_1}$. A section is used if it covers
+at least half of the discharge range. The result is the \emph{median} of the section coefficients; the $16$--$84$
+percentiles and, for information only, a free three-parameter fit are also reported (free exponents generally differ from
+the assumed ones).
+
+\paragraph{Roughness (optional).} For each section point the land-cover class is read and assigned the Manning
+coefficient $n_c$ from an editable table (water and bare soil $0.035$, crops $0.040$, grass and shrubs $0.050$, flooded
+vegetation $0.070$, built-up $0.080$, trees $0.100$). Section roughness is the composite roughness over the wetted
+perimeter at the reference discharge \citep{horton1933,einstein1934},
+\begin{equation}
+ n_{eq}=\left[\frac{\sum_cP_c\,n_c^{3/2}}{P}\right]^{2/3},\qquad k_{S,j}=1/n_{eq},
+\end{equation}
+and the basin-uniform value is the mean over $k_S^{-3/5}$, the quantity governing wave travel time
+(\cref{eq:celerity}),
+\begin{equation}
+ k_S=\left[\frac1N\sum_jk_{S,j}^{-3/5}\right]^{-5/3}.
+\end{equation}
+The geometry is recomputed with this $k_S$ and $W_0$, $P_0$ and $k_S$ are updated in \code{constant_mph.dat}.
+
+\paragraph{Limitations.} (i) The DTM represents dry terrain: below the free surface the submerged geometry is unknown and
+the width may be underestimated. (ii) At $10\,\mathrm{m}$ the land-cover map does not distinguish the active channel from
+adjacent land, classified for instance as crops or trees: the wetted width may then fall on only a few classes
+and $k_S$ depends strongly on the Manning table; it should be read as a
+starting estimate and calibrated against observed arrival times. (iii) The estimate presupposes the current definition of
+$R_A$ \eqref{eq:RA}.

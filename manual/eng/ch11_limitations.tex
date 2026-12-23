@@ -1,0 +1,73 @@
+\chapter{Capabilities, limitations and validation status}
+\label{ch:limiti}
+
+\section{Capabilities}
+\begin{enumerate}
+  \item \textbf{High-resolution efficiency.} The DTM is used at the highest available resolution in
+  \prog{LANDMARK} and \prog{GU}; the hydrological simulation uses $10^2$--$10^3$ elements. A
+  $72$-hour simulation with hourly step on a catchment of about $580\,\mathrm{km^2}$ (293 links and 294 nodes) takes a few seconds for
+  \prog{rg} and for \prog{sf} on a desktop computer, enabling trial-and-error calibration and
+  scenario analysis.
+  \item \textbf{Unaltered terrain.} Network extracted without depression filling and with non-dispersive
+  directions \citep{orlandini2003,orlandini2014,moretti2023}; depressions are treated explicitly
+  through spill saddles.
+  \item \textbf{Estimable physical parameters.} Soil and vegetation parameters have physical meaning; the
+  programs of \cref{ch:stima} automate the estimation of four of the most uncertain ones
+  ($\rho_{up},\rho_{low},K_s$ and channel geometry).
+  \item \textbf{Modular, restartable structure.} Documented intermediate files; each program can be rerun
+  individually; sediment does not modify the hydrological part.
+  \item \textbf{Controllability.} Water mass balances (per element) and sediment balance (global) and numerical
+  stability checks (D~$\ge1-C_u$, $|R/C_c|$, IUH normalization).
+  \item \textbf{Planning tools.} The same data provide HAND, depressions,
+  accumulation zones and dam sections with height--area--volume curves (\cref{ch:landmark}).
+\end{enumerate}
+
+\section{Model limitations}
+\subsection*{Hydrology}
+\begin{itemize}
+  \item \textbf{Runoff generation.} The only surface runoff mechanism is infiltration excess
+  over soil capacity (\cref{sec:st}); saturation-excess production from below and lateral soil water exchange
+  between GUs are not modelled. Deep drainage $q_{gw}$ is transformed by the IUH with constant velocity:
+  the subsurface component is a delayed linear response, not a groundwater model.
+  \item \textbf{Vertical structure.} Two layers of constant thickness; diffusive flux between layers is
+  disabled; snow, freezing, macropores and hydrophobicity are not represented.
+  \item \textbf{Hillslope linearity.} The response of a GU is the IUH of a constant velocity, independent
+  of rainfall intensity and saturation state.
+  \item \textbf{Spatial scale.} Forcings and parameters are uniform over the GU (\cref{sec:hmu}); the
+  representativeness depends on the threshold $A_{\mathrm{th}}$ and on the scale of rainfall variability.
+  \item \textbf{One-dimensional routing.} Muskingum--Cunge does not describe backwater, upstream-propagating waves,
+  reservoirs, overtopping, floodplain inundation and hydraulic structures; the
+  geometry is a power law of discharge, valid for in-bank floods; roughness is uniform on each link.
+  \item \textbf{Evaporation.} Penman--Monteith requires net radiation, wind and humidity; the measurement height $z_2$
+  is fixed in the code.
+\end{itemize}
+\subsection*{Sediment transport}
+\begin{itemize}
+  \item \textbf{One-way coupling}: the bed does not modify hydraulics and geometry; valid at event scale.
+  \item \textbf{No mass movements}: landslides, debris flows, bank erosion and gullies are absent; the
+  MUSLE is an empirical model calibrated on plots and does not describe concentrated processes.
+  \item \textbf{Independent classes}: no hiding or armouring; capacity formulae are
+  applied to each class as if the bed were uniform with the class diameter only.
+  \item \textbf{Assumed bed}: initial mass and grain size depend on $h_{b0}$, $f_b$ and $Q_{bf}$, which are not
+  measured; deposition is unbounded and fines do not flocculate.
+  \item \textbf{Input data}: the $C$ factor is tabulated by land cover class and the land cover reading in the
+  script uses a fixed area, to be adapted to each catchment.
+\end{itemize}
+\subsection*{Parameter estimation}
+See the limitations of each section of \cref{ch:stima}: data resolution (ERA5-Land at \SI{9}{\kilo\meter},
+SoilGrids at \SI{250}{\meter}, land cover at \SI{10}{\meter}), pedotransfer nature and dependence on the Manning table.
+
+\section{Validation status}
+This manual documents the formulation and implementation and does \emph{not} report a validation of the
+model. The test runs performed served only to verify the operation of the chain; the parameters
+used in them are first-attempt values and are not calibrated. Before use in support of
+decisions the model must be calibrated and validated on observed events at the section of interest and, for sediment, on
+turbidity or sediment data. For routing, the comparison should be made on peak arrival times,
+which are little sensitive to forcing uncertainty, as well as on volumes.
+
+\section{Developments}
+Developments consistent with the architecture: distributed rainfall with multiple stations
+(Thiessen polygons) or radar, already foreseen by the input types; time-varying parameters (types 3 and 4);
+state-dependent hillslope travel times; a reservoir module along the network;
+feedback of the bed on hydraulics in the sediment module; direct access to the Climate Data Store
+for initial moisture.

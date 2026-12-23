@@ -1,0 +1,111 @@
+\chapter{Runoff generation: \prog{rg}}
+\label{ch:rg}
+
+For each node and link (i.e.\ each GU) and each interval $k$, \prog{rg} solves the vertical water balance of a \emph{canopy + two-layer soil} column, yielding the surface flow and deep drainage that feed the routing. The model follows \citet{orlandini1999} (two-layer model of near-surface soil drying), extended here to the rainfall phase with infiltration. Elements are mutually independent: no lateral exchange between GUs occurs in this phase.
+
+\section{Conceptual scheme and state variables}
+\label{sec:rgschema}
+The state variables are the intercepted water depth $S$ [\si{\meter}] and the volumetric water contents of the upper ($\theta_{up}$, thickness $Z_{up}$) and lower layer ($\theta_{low}$, thickness $Z_{low}$), expressed through the relative saturations
+\begin{equation}
+ s_{up}=\frac{\theta_{up}-\theta_r}{\theta_s-\theta_r},\quad
+ s_{low}=\frac{\theta_{low}-\theta_r}{\theta_s-\theta_r},\quad
+ s_c=\frac{S}{C_c}.
+\end{equation}
+At each interval $\Delta t$ the storm phase (routine \code{st}) is solved if $|p|>10^{-12}\,\mathrm{m/s}$, otherwise the interstorm phase (\code{ist}); the interval is divided into $n_{st}$ or $n_{ist}$ substeps. Soil--water relations follow \citet{brooks1964}: $K/K_s=s^{c}$, $\psi=\psi_s\,s^{-1/\lambda}$, with
+\begin{equation}
+ c=\frac{2+3\lambda}{\lambda},\qquad d=c-\frac1\lambda-1.
+\label{eq:cd}
+\end{equation}
+
+\section{Potential evaporation: \code{ep}}
+\label{sec:ep}
+Potential evaporation of a vegetated surface with aerodynamic resistance $r_a$ and no surface resistance is computed with the Penman--Monteith form \citep{penman1948,monteith1965},
+\begin{equation}
+ e_{ip}=\frac{\Delta_s\,Q_n+\rho_a c_{pa}\,(e_s(T_{z2})-e_{z2})/r_a}{(\Delta_s+\gamma)\,L_e\,\rho_w},
+ \qquad Q_n\ge0,
+\label{eq:eip}
+\end{equation}
+with $e_{ip}=0$ if $Q_n<0$ (\si{\meter\per\second}), and
+\begin{align}
+ e_s(T)&=611\,\exp\!\left(\frac{17.27\,(T-273.15)}{237.3+(T-273.15)}\right)\ \mathrm{Pa},\qquad
+ \Delta_s=\frac{4098\,e_s(T_{z1})}{(237.3+(T_{z1}-273.15))^2},\\
+ e_{z2}&=rh_{z2}\,e_s(T_{z1}),\qquad
+ \rho_a=\frac{p_a}{R_dT_{z2}}\left(1-0.378\,\frac{e_{z2}}{p_a}\right),\quad R_d=287.6,\quad c_{pa}=1005,\\
+ L_e&=\bigl(597.3-0.57\,(T_{z1}-273.15)\bigr)\cdot4186\ \mathrm{J\,kg^{-1}},\qquad
+ \gamma=\frac{c_{pa}\,p_a}{0.622\,L_e}.
+\end{align}
+The aerodynamic resistance follows from a logarithmic wind profile \citep{campbell1998},
+\begin{equation}
+ r_a=\frac{\left[\ln\!\bigl((z_2-d_0)/z_0\bigr)\right]^2}{\kappa^2\,u_{z2}},\qquad z_0=0.1\,h,\quad d_0=0.75\,h,\quad \kappa=0.41,
+\label{eq:ra}
+\end{equation}
+with $u_{z2}\ge0.01\,\mathrm{m/s}$; the program stops if $z_2<z_0+d_0$. Note that $e_{z2}$ uses the saturation vapor pressure at $T_{z1}$ rather than $T_{z2}$, a negligible difference when the two temperatures are close.
+
+\section{Canopy}
+\label{sec:canopy}
+Intercepted water follows a \citet{rutter1971}-type equation with nonlinear evaporation and drainage:
+\begin{equation}
+ C_c\,\frac{\mathrm{d}s_c}{\mathrm{d}t}=p-e_{ip}\,s_c^{\,1/7}-p\,s_c^{\,3},
+ \qquad e_i=e_{ip}\,s_c^{1/7},\quad p_n=p\,s_c^{3},
+\label{eq:canopy}
+\end{equation}
+where $e_i$ is the evaporation of intercepted water and $p_n$ the net rainfall reaching the soil (direct rainfall plus drip). The exponents $1/7$ and $3$ are fixed. Integration is explicit over the substeps, with $s_c\ge0$ and, in the storm phase, $s_c\le1$ (if $s_c>1$, $s_c=(s_c^{k-1}+1)/2$). If $C_c=0$, $p_n=p$ and $e_i=0$. The balance $\Delta S=(p-e_i-p_n)\Delta t$ is enforced on the step-averaged values by distributing any residual equally on $e_i$ and $p_n$; the computation stops if $|R/C_c|>0.10$.
+
+\section{Storm phase: \code{st}}
+\label{sec:st}
+The net rainfall $p_n$ infiltrates up to the infiltration capacity of the soil. With the thickness-weighted mean initial saturation $s_i=\bigl(s_{up}Z_{up}+s_{low}Z_{low}\bigr)/(Z_{up}+Z_{low})$, the sorptivity is
+\begin{align}
+ F_i&=(1-s_i)^{-5/3}\int_{s_i}^{1}s^{\,d}\,(s-s_i)^{2/3}\,\mathrm{d}s \quad\text{(trapezoidal rule, 20 intervals)},\\
+ S_i^2&=\left[2(1-s_i)\sqrt{\frac{5\,\theta_s K_s\psi_s\,F_i}{3\lambda\pi}}\right]^2+2\,\theta_s K_s\psi_s\,(1-s_i),
+\label{eq:sorptivity}
+\end{align}
+the last term accounting for the hydraulic head at the soil surface. The infiltration capacity as a function of cumulative infiltration $F$ is the two-term approximation of \citet{philip1957}, with $A=K_s$,
+\begin{equation}
+ f_c(F)=A\left[1+\frac{1}{-1+\sqrt{1+4AF/S_i^2}}\right],
+\label{eq:philip}
+\end{equation}
+and the infiltration rate is $f_i=\min\{f_c,\,p_n\}$, with $F$ updated at each substep ($F\mathrel{+}=f_i\Delta t_{st}$, $F_0=10^{-6}\Delta t_{st}$). The dependence on $F$ implements the time compression approximation \citep[TCA,][]{sivapalan1989} for intermittent rainfall. Vertical fluxes follow the Brooks--Corey law, with drainage $g=f_i\,s_{up}^{\,c}$ from the upper layer and $r=g\,s_{low}^{\,c}$ from the lower layer:
+\begin{equation}
+ s_{up}^{+}=s_{up}+\frac{(f_i-g)\Delta t_{st}}{Z_{up}(\theta_s-\theta_r)},\qquad
+ s_{low}^{+}=s_{low}+\frac{(g-r)\Delta t_{st}}{Z_{low}(\theta_s-\theta_r)},
+\end{equation}
+with $s\ge0$. The outputs of the interval (substep averages) are
+\begin{equation}
+ q_{sf}=\max\{p_n-f_i,\,0\},\qquad q_{gw}=\max\{r,\,0\}\qquad[\mathrm{m\,s^{-1}}],
+\label{eq:qsfqgw}
+\end{equation}
+i.e.\ \code{surface_water} (infiltration excess, Hortonian runoff) and \code{subsurface_water} (drainage from the lower layer, feeding subsurface and groundwater flow). As for the canopy, the balance of each layer is checked (relative residual $\le0.10$) and any residual is distributed over the fluxes.
+
+\section{Interstorm phase: \code{ist}}
+\label{sec:ist}
+Without precipitation, the soil dries by surface evaporation and drains by gravity. With $s_0=0$ and $s_i$ the mean saturation, the desorptivity is
+\begin{align}
+ F_e&=\frac{1.85}{s_i^{\,d}\,(s_i-s_0)^{1.85}}\int_{s_0}^{s_i}s^{\,d}\,(s_i-s)^{0.85}\,\mathrm{d}s,\\
+ S_e&=2\,(s_i-s_0)\,s_i^{\,d/2}\sqrt{\frac{\theta_s K_s\psi_s F_e}{\lambda\pi}} .
+\end{align}
+Soil evaporation is the lesser of atmospheric demand and soil transmission capacity,
+\begin{equation}
+ f_e=\min\{e_r,\,f_{ec}\},\qquad
+ e_r=(e_{ip}-e_i)\,\alpha(s_{up}),\qquad
+ f_{ec}=\frac{S_e^2}{2\,(\Sigma f_e+\Sigma g)},
+\label{eq:fe}
+\end{equation}
+where $\Sigma f_e,\Sigma g$ are the cumulative evaporated and drained volumes since the start of the interstorm period (initialized to $10^{-8}\Delta t_{ist}$), and $\alpha$ is the Penman--Monteith ratio of evaporation with surface resistance $r_s$ to potential evaporation,
+\begin{equation}
+ \alpha(s)=\frac{\Delta_s+\gamma}{\Delta_s+\gamma\,(1+r_s/r_a)},\qquad
+ r_s=\frac{r_{l,\max}}{LAI}\,\exp\!\bigl[-\ln(r_{l,\max}/r_{l,\min})\,s\bigr],
+\label{eq:alpha}
+\end{equation}
+so that $r_s$ varies from $r_{l,\max}/LAI$ (dry) to $r_{l,\min}/LAI$ (saturated) with the saturation of the upper layer. Gravity drainage is $g=K_s\,s_i^{\,c}$. With drying-front depth $d_f=\max\{\psi_s\,s_{up}^{-1/\lambda},\,Z_{up}+Z_{low}\}$, the fluxes are partitioned between layers in proportion to thickness,
+\begin{equation}
+ f_{e,up}=f_e\frac{Z_{up}}{d_f},\quad f_{e,low}=f_e\frac{Z_{low}}{d_f},\quad
+ g_{up}=g\frac{Z_{up}}{d_f},\quad g_{low}=g\frac{Z_{low}}{d_f}.
+\end{equation}
+Saturations are updated with the same layer balance as in the storm phase, with outgoing fluxes only; the diffusive flux between layers is disabled in the code ($q_{df}=0$). The outputs are
+\begin{equation}
+ q_{ev}=e_i+f_e,\qquad q_{gw}=\max\{g_{up}+g_{low},\,0\},\qquad q_{sf}=0.
+\end{equation}
+Drainage thus contributes to the subsurface component also without rainfall, sustaining the baseflow.
+
+\section{Outputs and interpretation}
+For each node, link and interval, \code{rg} writes the states ($S,\theta_{up},\theta_{low}$), the fluxes ($e_{ip},e_r,e_i,p_n,f_e,f_i$), the outflows $q_{sf}$ (\code{surface_water}) and $q_{gw}$ (\code{subsurface_water}) and the parameters $\Delta_s,\gamma,r_a$ (\code{node_runoff.bin}, \code{link_runoff.bin}). $q_{sf}$ and $q_{gw}$ are water depths per unit time over the \emph{entire GU area}. Saturation-excess runoff is not represented: infiltration excess is the only surface runoff mechanism, and soil saturation acts indirectly through $s_i$ in \eqref{eq:sorptivity}. Deep drainage $q_{gw}$ dominates in highly permeable, wet soils, $q_{sf}$ in poorly permeable ones.

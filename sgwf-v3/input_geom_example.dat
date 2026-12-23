@@ -1,0 +1,29 @@
+--------------------------------------------------------------------------------
+! GEOM_GEN: geometria degli alvei (W_R0_sn_c, P_R0_sn_c) dalle sezioni del DTM
+! e, se richiesto, scabrezza (rkS_sf_c) dalla copertura del suolo a 10 m.
+! Copiare questo file come input_geom.dat nella cartella di run.
+! Il DTM deve essere un GeoTIFF senza compressione, nello stesso sistema di
+! coordinate della griglia del modello. Si puo' scrivere anche il percorso completo.
+--------------------------------------------------------------------------------
+File DTM ad alta risoluzione =                    DTM_1m.tif
+Area drenata minima delle sezioni (km2) =         10
+Passo delle sezioni lungo i link (m) =            200
+Semi-larghezza delle sezioni (m) =                150
+Portata di riferimento alla chiusura (m3/s) =     500
+Aggiorna constant_mph.dat (1 si, 0 no) =          1
+--------------------------------------------------------------------------------
+! Scabrezza: con 1 scarica la copertura del suolo (serve internet) e aggiorna
+! anche rkS_sf_c; con 0 usa il valore di rkS_sf_c presente in constant_mph.dat.
+! I coefficienti di Manning delle classi si possono cambiare.
+--------------------------------------------------------------------------------
+Scabrezza da copertura del suolo (1 si, 0 no) =   1
+Fuso UTM =                                        33
+Emisfero (N o S) =                                N
+Manning acqua (alveo attivo) =                    0.035
+Manning suolo nudo (barre di ghiaia) =            0.035
+Manning colture =                                 0.040
+Manning prati e arbusti =                         0.050
+Manning vegetazione allagata =                    0.070
+Manning edificato =                               0.080
+Manning alberi =                                  0.100
+--------------------------------------------------------------------------------

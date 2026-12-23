@@ -1,0 +1,45 @@
+GEOMETRIA DEGLI ALVEI (geom_gen)
+
+geom_gen e' un programma nuovo e indipendente: non usa e non modifica nessun altro file sorgente.
+Il resto della catena (meteo_gen, par_gen, rg, sf, sf_sed) e' invariato.
+
+Windows:
+
+ifx geom_gen.f90 -o geom_gen
+
+Uso, nella cartella di run (la connessione internet serve solo se si chiede la scabrezza):
+  1. copiare input_geom_example.dat come input_geom.dat e scrivere il nome del DTM ad alta risoluzione
+  2. lanciare geom_gen (una volta per bacino; va rilanciato se si cambia rkS_sf_c, b1, b2, d1 o d2)
+  3. par_gen, sf (o sf_sed) come sempre
+
+geom_gen aggiorna da solo W_R0_sn_c e P_R0_sn_c in constant_mph.dat (solo quei due valori; il file
+precedente resta in constant_mph_prev.dat). Con "Aggiorna constant_mph.dat = 0" calcola soltanto.
+Se le sezioni valide sono meno di 5 il programma si ferma e constant_mph.dat non viene toccato.
+
+Nella cartella di run servono input_dhm.dat, constant_mph.dat, thalweg_pnt.bin, node.bin, link.bin.
+File scritti: geom_ini.dat (risultato), geom_sections.csv (una riga per sezione, con x e y: si puo'
+caricare in QGIS come punti), constant_mph_prev.dat.
+
+DTM: GeoTIFF senza compressione, una banda, stesso sistema di coordinate della griglia del modello.
+Se e' compresso, in QGIS: tasto destro sul layer, Esporta, Salva con nome, compressione "None".
+
+Metodo: lungo ogni link con area drenata sopra la soglia si tagliano sezioni trasversali nel DTM a passo
+costante. In ogni sezione si alza il livello dell'acqua a piccoli passi, si misurano larghezza, perimetro
+bagnato e area e si calcola la portata con Strickler (stesso rkS_sf_c e stessa pendenza del link usati
+da sf). Si adattano le leggi W = W_R0*RA^(b2-b1)*Q^b1 e P = P_R0*RA^(d2-d1)*Q^d1 tra il 5% e il 100%
+della portata di riferimento della sezione (portata di riferimento alla chiusura scalata con l'area).
+Il risultato e' la mediana delle sezioni. RA e' calcolato come in sf.f90 (rapporto tra aree in m2, versione
+corretta del 11/12/2026: i valori di W_R0_sn_c e P_R0_sn_c stimati con la versione precedente di sf non valgono piu').
+
+Scabrezza (opzionale, "Scabrezza da copertura del suolo = 1" in input_geom.dat): il programma scarica
+con curl la copertura del suolo a 10 m (Sentinel-2 10m Land Use/Land Cover, prodotta con un modello di
+deep learning da Impact Observatory, Microsoft ed Esri, licenza CC BY 4.0) nella cartella
+geom_gen_download\. Ogni punto delle sezioni prende il Manning della sua classe (tabella in
+input_geom.dat, modificabile); la scabrezza della sezione e' quella composta sul perimetro bagnato
+(Horton-Einstein) alla portata di riferimento. rkS_sf_c e' la media delle sezioni fatta su rkS^(-3/5),
+che conserva il tempo di percorrenza dell'onda. La geometria viene poi calcolata con questo valore e
+in constant_mph.dat viene aggiornato anche rkS_sf_c. Con 0, o senza quelle righe, il programma usa il
+valore di rkS_sf_c gia' presente e non scarica nulla.
+Limite: a 10 m la mappa non distingue l'alveo dai terreni vicini (lo classifica come colture o come
+alberi), quindi il risultato dipende molto dalla tabella dei Manning: va letto come stima di partenza.
+Se il download non riesce il programma si ferma e constant_mph.dat non viene toccato.

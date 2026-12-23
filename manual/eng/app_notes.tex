@@ -1,0 +1,65 @@
+\chapter{Implementation notes and known issues}
+\label{app:note}
+
+This appendix lists the points where the code departs from a direct reading of the theory, numerical
+simplifications and known defects. It is intended for users and developers of the code. Items are
+divided into \emph{corrected} (already modified in the code described), \emph{known} (not modified; the effect is
+indicated) and \emph{conventions}.
+
+\section{Corrections made to the code described}
+\begin{enumerate}
+  \item \textbf{Area ratio $R_A$ in \prog{sf} and \prog{sf\_sed}.} It was computed by dividing the drained area in
+  number of cells by the catchment area in \si{\meter\squared}, i.e.\ missing a factor $\Delta x\Delta y$;
+  it is now the ratio of areas \eqref{eq:RA}. The effect was a width and wetted perimeter larger by
+  $(\Delta x\Delta y)^{b_2-b_1}$ (about $4.7\times$ for $25\,\mathrm{m}$ and $b_2-b_1=0.24$) for the same $W_0,P_0$.
+  With the updated \code{geom_gen} the coefficients $W_0$, $P_0$ estimated from the DTM are no longer inflated to
+  compensate the error. With unchanged parameters the corrected version yields a slightly lower and
+  delayed outlet peak (of the order of a few percent and about $2$ hours in a verification run).
+  \item \textbf{Index of the link parameters in \prog{sf} and \prog{sf\_sed}.} The routing parameters varying
+  in time and space were indexed with the position of the link in the elevation ordering and not with its
+  identifier: unchanged result with uniform parameters, wrong with distributed parameters.
+  \item \textbf{Update option of \code{constant_mph.dat}} in the estimation programs: with the label
+  \texttt{Aggiorna constant\_mph.dat (1 si, 0 no)} the value $0$ was ignored; it is now respected.
+\end{enumerate}
+
+\section{Known issues not modified}
+\subsection*{LANDMARK}
+\begin{itemize}
+  \item \code{mutual_dist.f90}: for diagonal ridges the second distance is computed with the same two
+  points as the first (\code{md(pos1,pos2)} instead of \code{md(pos3,pos4)}); the other diagonal does not
+  contribute to the mutual distance.
+  \item \code{a_rs.f90} and \code{struct.f90} (GU): the row index of the outlet section is
+  \code{nint(...)/dy} (rounding on the numerator in metres, then division by $\Delta y$ with truncation),
+  whereas the column index rounds the ratio; the expressions are not symmetric and it should be verified that the
+  identified cell is the intended one.
+  \item \code{av_dam.f90}: dam elevation fixed at $60\,\mathrm{m}$.
+  \item \code{vol_ar_hso.f90}: matrices per Horton order of fixed size $20\times20$.
+  \item \code{saddle_spill.f90}: fixed internal buffer (one million elements); \code{dpl_ss.f90}: out-of-bounds access
+  reported at line $147$ (v3.4), so index bound checking stops there, and an internal
+  compiler error with \code{/O2}.
+  \item \code{ridge_hier.f90}: the criteria \code{bas_flp}=2 and 3 are not documented in the input file.
+  \item \code{hand_map.f90}: saddle coordinates in \code{depressions.csv} use the doubled-coordinate
+  convention and do not coincide with cell coordinates.
+  \item The projection file \code{.prj} is not written: assign the DTM system in QGIS.
+\end{itemize}
+\subsection*{SGWF}
+\begin{itemize}
+  \item \code{sf.f90}: in the loop over node and link IUHs the velocities are read with the time index
+  \code{k}, a module variable not set at that point: immaterial for type 1 and 2 inputs,
+  not for types 3 and 4.
+  \item \code{Q_sf_outlet_i} is read but not used (initial discharge zero).
+  \item \code{mc_gwf} (Muskingum--Cunge for groundwater) is not called by \prog{sf}.
+  \item \code{ep.f90}: $z_2$ is fixed at $5\,\mathrm{m}$; $e_{z2}$ uses the temperature $T_{z1}$.
+  \item \prog{rg}: diffusive flux between layers disabled (\code{qdf=0}).
+\end{itemize}
+\subsection*{Parameter estimation and sediment}
+\begin{itemize}
+  \item \code{sed_prepare.py} reads a fixed ESA WorldCover tile (N39E015) and uses EPSG:25833: it must be adapted to other catchments.
+  \item The ERA5-Land service through Open-Meteo has a free tier limited to non-commercial use.
+  \item Manning values per land cover class are literature values, not a calibration.
+\end{itemize}
+
+\section{Conventions}
+Lateral discharges are per unit length ($\si{\meter\squared\per\second}$), node and
+link areas are in number of cells and the initial discharge is zero. References to code definitions
+are to the name of the Fortran variable in \code{typewriter} font.

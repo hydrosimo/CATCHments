@@ -1,0 +1,5 @@
+Windows:
+ifx /Qipo kinds.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 tools.f90 load.f90 struct.f90 dac.f90 save_gu.f90 datout_int.f90 gu.f90 -o gu.exe
+
+Linux:
+ifx -ipo kinds.f90 abnormal.f90 streamer.f90 dbase.f90 shape.f90 tools.f90 load.f90 struct.f90 dac.f90 save_gu.f90 datout_int.f90 gu.f90 -o gu
